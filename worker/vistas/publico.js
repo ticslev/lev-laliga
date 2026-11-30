@@ -299,6 +299,7 @@ ${p.estado !== 'finalizado' && p.estado !== 'suspendido' ? `<div class="sonido-g
 </section>
 <div class="contenedor seccion partido-cuerpo">
 <section class="panel-oscuro"><div class="seccion-cabeza"><h2 class="titulo-panel">MINUTO A MINUTO</h2><button class="boton boton-borde boton-chico" type="button" id="compartir">Compartir</button></div>
+<div class="relato-filtro" id="relato-filtro" role="group" aria-label="Qué mostrar" hidden><button type="button" data-filtro="todo" aria-pressed="true">Todo</button><button type="button" data-filtro="destacado" aria-pressed="false">Destacado</button></div>
 <ol class="relato" id="relato"></ol>
 ${despues ? `<a class="despues" href="/partido/${despues.id}/">Después en ${e(p.lugar)}: <b>${e(nombreLocal(despues))} vs ${e(nombreVisita(despues))}</b> · ${e(despues.hora || despues.fecha.slice(11, 16))}</a>` : ''}
 <noscript><p class="nota">Activa JavaScript para ver el relato en vivo.</p></noscript>

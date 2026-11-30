@@ -17,6 +17,25 @@
   var ultimoGolVisto = null;
   var cajaEst = document.getElementById('estadisticas');
 
+  // Minuto a minuto: Todo (con estadísticas) o Destacado (goles, tarjetas y cambios). Se recuerda en el celular.
+  var filtroCaja = document.getElementById('relato-filtro');
+  var filtro = 'todo';
+  try { if (localStorage.getItem('laliga-relato') === 'destacado') filtro = 'destacado'; } catch (e) { /* nada */ }
+  function pintarFiltro() {
+    if (!filtroCaja) return;
+    filtroCaja.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.filtro === filtro)); });
+  }
+  if (filtroCaja) {
+    filtroCaja.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-filtro]');
+      if (!b) return;
+      filtro = b.dataset.filtro;
+      try { localStorage.setItem('laliga-relato', filtro); } catch (x) { /* nada */ }
+      pintarFiltro(); pintar();
+    });
+    pintarFiltro();
+  }
+
   // ---------- Sonido de gol ----------
   // Los celulares no dejan que una página suene sola: hay que tocar el botón una vez.
   var botonSonido = document.getElementById('sonido-gol');
@@ -96,14 +115,16 @@
       etiqueta.appendChild(span);
     }
     relato.textContent = '';
-    var relatoEventos = estado.eventos.filter(function (ev) { return !L.esEstadistica(ev); });
+    var hayEst = estado.eventos.some(L.esEstadistica);
+    if (filtroCaja) filtroCaja.hidden = !hayEst;
+    var relatoEventos = estado.eventos.filter(function (ev) { return filtro === 'todo' || !L.esEstadistica(ev); });
     if (!relatoEventos.length) {
       relato.appendChild(L.crear('li', 'r-sistema r-vacio', p.estado === 'programado' ? 'El partido aún no empieza. Aquí verás cada gol, tarjeta y cambio al instante.' : 'Sin registros todavía.'));
     }
     relatoEventos.forEach(function (ev) { relato.appendChild(L.fila(ev, p.torneo.disciplina)); });
     if (cajaEst) {
       var antes = cajaEst.dataset.elegido;
-      cajaEst.dataset.elegido = String(L.pintarEstadisticas(cajaEst, estado, antes === 'p' ? 'p' : antes ? Number(antes) : undefined));
+      cajaEst.dataset.elegido = String(L.pintarEstadisticas(cajaEst, estado, antes === 'p' || antes === 'v' ? antes : antes ? Number(antes) : undefined));
     }
     pintarReloj();
   }

@@ -18,6 +18,17 @@
   };
   BALON.futsal = BALON.futbol;
 
+  // Íconos de las estadísticas (trazo simple).
+  var ICONOS_EST = {
+    est_arco: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
+    est_fuera: '<path d="M5 19 19 5"/><path d="M9 5h10v10"/>',
+    est_esquina: '<path d="M6 21V4"/><path d="M6 4h11l-3 4 3 4H6"/>',
+    est_falta: '<path d="M7 7l10 10M17 7 7 17"/>',
+    est_atajada: '<path d="M8 13V6a1.5 1.5 0 0 1 3 0v5M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11V6a1.5 1.5 0 0 1 3 0v7a6 6 0 0 1-6 6h-1a5 5 0 0 1-4-2l-2.5-3.5a1.5 1.5 0 0 1 2.4-1.8L8 13"/>',
+    est_rebote: '<path d="M4 18c3-9 5-12 8-12s5 3 8 12"/><path d="M17 15l3 3 1-4"/>',
+    est_robo: '<path d="M5 12h12"/><path d="M13 7l5 5-5 5"/><circle cx="5" cy="12" r="1.5"/>',
+  };
+
   function icono(ev, disciplina) {
     if (ev.tipo === 'gol' && BALON[disciplina]) {
       var span = crear('span', 'ic-dep ic-dep-ev');
@@ -38,6 +49,11 @@
     if (ev.tipo === 'falta' || ev.tipo === 'tecnica') return crear('span', 'ic-falta', ev.tipo === 'tecnica' ? 'T' : 'F');
     if (ev.tipo === 'lesion') return crear('span', 'ic-falta', '+');
     if (ev.tipo === 'cambio') return crear('span', 'ic-cambio', '⇄');
+    if (ICONOS_EST[ev.tipo]) {
+      var est = crear('span', 'ic-est');
+      est.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONOS_EST[ev.tipo] + '</svg>'; // SVG fijo de este archivo
+      return est;
+    }
     return crear('span');
   }
 
@@ -70,18 +86,26 @@
       case 'fin':
         if (ev.detalle === 'incomparecencia') return { titulo: 'Final: ' + (ev.decision || 'incomparecencia'), sistema: true };
         return { titulo: ev.detalle === 'penales' ? 'Final del partido (se definió por ' + (disciplina === 'basquet' ? 'tiros libres' : 'penales') + ')' : 'Final del partido', sistema: true };
+      case 'est_arco': return { titulo: 'Remate al arco', detalle: ev.equipo, menor: true };
+      case 'est_fuera': return { titulo: 'Remate afuera', detalle: ev.equipo, menor: true };
+      case 'est_esquina': return { titulo: 'Tiro de esquina', detalle: ev.equipo, menor: true };
+      case 'est_falta': return { titulo: 'Falta', detalle: ev.equipo, menor: true };
+      case 'est_atajada': return { titulo: 'Atajada', detalle: ev.equipo, menor: true };
+      case 'est_rebote': return { titulo: 'Rebote', detalle: ev.equipo, menor: true };
+      case 'est_robo': return { titulo: 'Robo', detalle: ev.equipo, menor: true };
       default: return { titulo: ev.detalle || 'Nota', detalle: ev.equipo };
     }
   }
 
   function fila(ev, disciplina) {
     var d = describir(ev, disciplina);
-    var li = crear('li', d.destacado ? 'r-gol' : d.sistema ? 'r-sistema' : '');
+    var li = crear('li', d.destacado ? 'r-gol' : d.sistema ? 'r-sistema' : d.menor ? 'r-menor' : '');
     li.appendChild(crear('span', 'r-min', ev.minuto !== null && ev.minuto !== undefined ? ev.minuto + "'" : ''));
     li.appendChild(icono(ev, disciplina));
     var cuerpo = crear('span', 'r-texto');
     cuerpo.appendChild(crear('b', '', d.titulo));
-    if (d.detalle) cuerpo.appendChild(crear('span', '', d.detalle));
+    if (d.menor && ev.sigla) cuerpo.appendChild(crear('span', '', ev.sigla));
+    else if (d.detalle) cuerpo.appendChild(crear('span', '', d.detalle));
     li.appendChild(cuerpo);
     return li;
   }
@@ -150,18 +174,21 @@
   function pintarEstadisticas(caja, estado, elegido) {
     var p = estado.partido;
     var cerrados = tiemposCerrados(p);
+    var vivo = p.estado === 'en_vivo' || p.estado === 'entretiempo';
     caja.textContent = '';
-    if (!cerrados || !hayEstadisticas(estado.eventos) || !FILAS[p.torneo.disciplina]) { caja.hidden = true; return elegido; }
+    // Visible desde que empieza el partido (con barras en vivo); al terminar, solo si alguien llevó estadísticas.
+    if (!FILAS[p.torneo.disciplina] || (!vivo && (!cerrados || !hayEstadisticas(estado.eventos)))) { caja.hidden = true; return elegido; }
     caja.hidden = false;
     var nombre = PERIODO[p.torneo.disciplina] || 'tiempo';
     var pestanas = [];
+    if (vivo) pestanas.push({ clave: 'v', texto: 'En vivo' });
     for (var i = 1; i <= cerrados; i++) pestanas.push({ clave: i, texto: i + (i === 1 ? '.er ' : '.º ') + nombre });
     if (p.estado === 'finalizado') pestanas.push({ clave: 'p', texto: 'Partido' });
     var claves = pestanas.map(function (x) { return x.clave; });
-    if (claves.indexOf(elegido) < 0) elegido = claves[claves.length - 1];
+    if (claves.indexOf(elegido) < 0) elegido = vivo ? 'v' : claves[claves.length - 1];
     var cab = crear('div', 'est-cab');
     cab.appendChild(crear('h2', 'titulo-panel', 'ESTADÍSTICAS'));
-    cab.appendChild(crear('span', 'est-fuente', p.estado === 'finalizado' ? 'Final del partido' : 'Fin del ' + cerrados + (cerrados === 1 ? '.er ' : '.º ') + nombre));
+    cab.appendChild(crear('span', 'est-fuente', p.estado === 'finalizado' ? 'Final del partido' : elegido === 'v' ? 'Se actualiza en vivo' : 'Fin del ' + elegido + (elegido === 1 ? '.er ' : '.º ') + nombre));
     caja.appendChild(cab);
     var tabs = crear('div', 'est-pestanas');
     tabs.setAttribute('role', 'group');
@@ -173,12 +200,12 @@
       b.addEventListener('click', function () { caja.dataset.elegido = String(x.clave); pintarEstadisticas(caja, estado, x.clave); });
       tabs.appendChild(b);
     });
-    caja.appendChild(tabs);
+    if (pestanas.length > 1) caja.appendChild(tabs);
     var nombres = crear('div', 'est-equipos');
     nombres.appendChild(crear('b', '', p.local.nombre));
     nombres.appendChild(crear('b', '', p.visita.nombre));
     caja.appendChild(nombres);
-    estadisticas(estado.eventos, p, elegido === 'p' ? null : elegido).forEach(function (f) {
+    estadisticas(estado.eventos, p, elegido === 'p' || elegido === 'v' ? null : elegido).forEach(function (f) {
       var m = Math.max(f.l, f.v, 1);
       var fila = crear('div', 'est-fila');
       var cab2 = crear('div', 'est-fila-cab');
