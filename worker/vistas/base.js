@@ -76,6 +76,12 @@ export function nombreGrande(nombre) {
   return m ? `<small class="mg-grado">${e(m[1])}</small>${e(m[2])}` : e(nombre);
 }
 
+// En filas y tarjetas de partidos: grado pequeño arriba, paralelo abajo.
+export function nombreFila(nombre) {
+  const m = String(nombre || '').match(/^(\d+\S*\s+(?:EGB|BGU))\s+(.+)$/i);
+  return m ? `<span class="nf"><small class="nf-grado">${e(m[1])}</small><span>${e(m[2])}</span></span>` : `<span class="nf">${e(nombre)}</span>`;
+}
+
 export function nombreLocal(p) {
   return p.local_nombre || p.etiqueta_local || 'Por definir';
 }
@@ -130,9 +136,9 @@ export function filaPartido(p, { mostrarTorneo = false } = {}) {
     p.fase && p.fase !== 'grupos' ? FASES[p.fase] : null,
   ].filter(Boolean).map(e).join(' · ');
   return `<a class="fila-partido${p.estado === 'en_vivo' ? ' fila-vivo' : ''}" href="/partido/${p.id}/">
-<span class="fp-equipo fp-local${gano === 'local' ? ' fp-gano' : ''}">${e(nombreLocal(p))}${escudo(p.local_nombre, p.local_sigla, p.local_color, 's', p.nivel)}</span>
+<span class="fp-equipo fp-local${gano === 'local' ? ' fp-gano' : ''}">${nombreFila(nombreLocal(p))}${escudo(p.local_nombre, p.local_sigla, p.local_color, 's', p.nivel)}</span>
 ${centroMarcador(p)}
-<span class="fp-equipo${gano === 'visita' ? ' fp-gano' : ''}">${escudo(p.visita_nombre, p.visita_sigla, p.visita_color, 's', p.nivel)}${e(nombreVisita(p))}</span>
+<span class="fp-equipo${gano === 'visita' ? ' fp-gano' : ''}">${escudo(p.visita_nombre, p.visita_sigla, p.visita_color, 's', p.nivel)}${nombreFila(nombreVisita(p))}</span>
 <span class="fp-info">${iconoDeporte(p.disciplina, p.rama, 's')}${p.estado === 'en_vivo' ? '<span class="punto-vivo" aria-hidden="true"></span>' : ''}${info}</span>
 </a>`;
 }
@@ -141,8 +147,8 @@ ${centroMarcador(p)}
 export function tarjetaPartido(p) {
   return `<a class="tarjeta tarjeta-partido" href="/partido/${p.id}/">
 <span class="tp-arriba"><span>${e(cuando(p))}</span><span>${e(p.lugar || '')}</span></span>
-<span class="tp-equipo">${escudo(p.local_nombre, p.local_sigla, p.local_color, 's', p.nivel)}${e(nombreLocal(p))}</span>
-<span class="tp-equipo">${escudo(p.visita_nombre, p.visita_sigla, p.visita_color, 's', p.nivel)}${e(nombreVisita(p))}</span>
+<span class="tp-equipo">${escudo(p.local_nombre, p.local_sigla, p.local_color, 's', p.nivel)}${nombreFila(nombreLocal(p))}</span>
+<span class="tp-equipo">${escudo(p.visita_nombre, p.visita_sigla, p.visita_color, 's', p.nivel)}${nombreFila(nombreVisita(p))}</span>
 <span class="tp-torneo">${iconoDeporte(p.disciplina, p.rama, 's')}${e(p.competencia || disciplina(p).nombre)} · ${e(p.nivel || p.torneo_nombre)}</span>
 </a>`;
 }

@@ -1080,3 +1080,7 @@ abbr { text-decoration: none; }
 .al-ficha li.al-nomina + li:not(.al-nomina) { border-top: 1px solid rgba(255, 255, 255, .07); margin-top: 0; padding-top: 6px; }
 .al-pj { font-size: 12px; opacity: .7; white-space: nowrap; }
 .al-tar { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 700; }
+/* Grado pequeño sobre el paralelo en filas y tarjetas de partidos */
+.nf { display: inline-flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+.fp-local .nf { align-items: flex-end; text-align: right; }
+.nf-grado { font-size: .72em; font-weight: 700; letter-spacing: .05em; opacity: .62; }
