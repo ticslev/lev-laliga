@@ -210,8 +210,7 @@
         '\n\nResultados y partidos en vivo: https://laliga.lev.edu.ec';
     }
     var p = it.partidos[0];
-    var cuando = relativo(p.fecha) === 'HOY JUEGA' ? '¡Hoy juega nuestro curso!' : relativo(p.fecha) === 'MAÑANA JUEGA' ? '¡Mañana juega nuestro curso!' : 'Juega nuestro curso:';
-    return '🏆 *La Liga Lev* · Día de juego ' + p.dia + '\n\n' + saludo + '\n' + cuando + '\n\n' +
+    return '🏆 *La Liga Lev* · Día de juego ' + p.dia + '\n\n' + saludo + '\nLes invitamos al juego de:\n\n' +
       it.partidos.map(function (q) { return lineaPartido(q, true); }).join('\n\n') + cierre +
       '\n\nSigan el partido en vivo: ' + p.url;
   }
