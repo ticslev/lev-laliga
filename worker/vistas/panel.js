@@ -21,7 +21,7 @@ export function texto(nombre, valor = '', extra = '') {
 export function panelPagina({ titulo, actual = '', yo, cuerpo, aviso, errorTexto, scripts = [] }) {
   const enlaces = yo.editor
     ? [['inicio', '/panel/', 'Inicio'], ['dias', '/panel/dias/', 'Días de juego'], ['torneos', '/panel/torneos/', 'Torneos y equipos'], ['partidos', '/panel/partidos/', 'Partidos'],
-      ['asignar', '/panel/asignar/', 'Árbitros y vocales'], ...(yo.comite ? [['comite', '/panel/comite/', 'Comité Organizador']] : []),
+      ['asignar', '/panel/asignar/', 'Árbitros y vocales'], ['publicaciones', '/panel/publicaciones/', 'Publicaciones'], ...(yo.comite ? [['comite', '/panel/comite/', 'Comité Organizador']] : []),
       ...(yo.admin ? [['importar', '/panel/importar/', 'Importar desde Excel'], ['usuarios', '/panel/usuarios/', 'Usuarios y roles']] : []), ['historial', '/panel/historial/', 'Historial']]
     : [['inicio', '/panel/', 'Mis partidos'], ['arbitrar', '/panel/arbitrar/', 'Partidos de hoy']];
   return `<!doctype html>
@@ -173,7 +173,7 @@ ${filas.map((f) => `<div class="tp-fila${f.pos <= t.clasifican ? ' tp-clasifica'
 </form>` : '<p class="vacio-panel">Sin equipos todavía.</p>'}
 
 <h2 class="subtitulo-panel">Equipos (${equipos.length})</h2>
-<div class="caja">${equipos.length ? equipos.map((q) => `<a class="fila-enlace" href="/panel/equipos/${q.id}/">${escudo(q.nombre, q.sigla, q.color, 's')}<span><b>${e(q.nombre)}${q.grupo ? ` <small class="en-linea">· Grupo ${e(q.grupo)}</small>` : ''}</b><small>${q.exhibicion ? 'Exhibición (no cuenta en la tabla) · ' : ''}${q.curso_id ? `Curso ${e(cursos.get(q.curso_id) || '')} · ${q.convocados} convocados` : `${q.jugadores} jugadores`}</small></span><span class="flecha">›</span></a>`).join('') : '<p class="vacio-panel">Agrega los equipos de este torneo.</p>'}</div>
+<div class="caja">${equipos.length ? equipos.map((q) => `<a class="fila-enlace" href="/panel/equipos/${q.id}/">${escudo(q.nombre, q.sigla, q.color, 's', t.nivel)}<span><b>${e(q.nombre)}${q.grupo ? ` <small class="en-linea">· Grupo ${e(q.grupo)}</small>` : ''}</b><small>${q.exhibicion ? 'Exhibición (no cuenta en la tabla) · ' : ''}${q.curso_id ? `Curso ${e(cursos.get(q.curso_id) || '')} · ${q.convocados} convocados` : `${q.jugadores} jugadores`}</small></span><span class="flecha">›</span></a>`).join('') : '<p class="vacio-panel">Agrega los equipos de este torneo.</p>'}</div>
 <form method="post" class="caja formulario">
 <input type="hidden" name="accion" value="agregar_equipos">
 ${campo('Agregar equipos (uno por línea)', '<textarea name="nombres" rows="4" required placeholder="Responsables\nRespetuosos\nReflexivos\nResilientes"></textarea>', 'Si el nombre coincide con un paralelo de la lista de alumnos, el equipo queda unido a su curso.')}
@@ -285,7 +285,7 @@ ${campo('Agregar jugadores (uno por línea: número, nombre, posición)', '<text
 <h2 class="subtitulo-panel">Datos del equipo</h2>
 <form method="post" class="caja formulario">
 <input type="hidden" name="accion" value="guardar_equipo">
-<div class="vista-escudo">${escudo(q.nombre, q.sigla, q.color, 'l')}</div>
+<div class="vista-escudo">${escudo(q.nombre, q.sigla, q.color, 'l', t.nivel)}</div>
 ${campo('Nombre', texto('nombre', q.nombre, 'required maxlength="60"'))}
 <div class="grilla-campos">
 ${campo('Sigla', texto('sigla', q.sigla, 'required maxlength="4"'))}
@@ -614,6 +614,7 @@ export function vistaMas({ yo }) {
     ['/panel/torneos/', 'Torneos y equipos', 'Tablas, desempate, equipos y convocados'],
     ['/panel/partidos/', 'Partidos', 'Editar horarios, canchas y árbitros'],
     ['/panel/asignar/', 'Árbitros y vocales', 'Asignar por día de juego'],
+    ['/panel/publicaciones/', 'Publicaciones', 'Post del día e historia de la semana por paralelo'],
     ...(yo.comite ? [['/panel/comite/', 'Comité Organizador', 'Hojas, suspensiones, reclamos y sorteos']] : []),
     ['/reglamento/', 'Reglamento', 'Los 44 artículos y el PDF'],
     ...(yo.admin ? [['/panel/importar/', 'Importar desde Excel', 'Campeonato y lista de alumnos'], ['/panel/usuarios/', 'Usuarios y roles', 'Comité, editores, árbitros y vocales']] : []),

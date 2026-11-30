@@ -1,6 +1,6 @@
 // Importa el campeonato (hoja Calendario del Excel) y la lista de alumnos.
 // El navegador lee los .xlsx y envía solo lo necesario (sin correos).
-import { uno, todos, ejecutar, enTandas, anotar } from './db.js';
+import { uno, todos, ejecutar, enTandas, anotar, SQL_COLORES_PARALELO } from './db.js';
 import { slug, siglaUnica, claveTexto, nombreCorto, titulo, COLORES, ahoraISO } from './util.js';
 import { DISCIPLINAS, nombreCompetencia, completarCruces } from './datos.js';
 import { enCancha } from './reglamento.js';
@@ -135,6 +135,7 @@ export async function enlazarCursos(db) {
     if (id) sentencias.push(db.prepare('UPDATE equipos SET curso_id = ? WHERE id = ?').bind(id, q.id));
   }
   await enTandas(db, sentencias);
+  await ejecutar(db, SQL_COLORES_PARALELO);
   return sentencias.length;
 }
 

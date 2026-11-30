@@ -3,6 +3,7 @@ import { uno, todos, ejecutar, anotar, enTandas, ajuste, guardarAjuste } from '.
 import { html, json, redirigir, error, textoCorto, slug, siglaDe, siglaUnica, entero, fechaValida, colorValido, COLORES, hoyEcuador, sumarDias, ahoraISO, nombreOrdenado, claveTexto } from './util.js';
 import { DISCIPLINAS, FASES, ESTADOS, RAMAS, partidosEnJuego, partidosDeArbitro, posiciones, rondasTodosContraTodos, nombreCompetencia, empatesEnLaLinea, completarCruces, ganadorFinal, disciplina, generarSanciones } from './datos.js';
 import { rutaComite, rutaAsignar } from './comite.js';
+import { rutaPublicaciones } from './publicaciones.js';
 import { ROLES, administradores, dominio } from './auth.js';
 import { vistaInicio, vistaTorneos, vistaTorneo, vistaEquipo, vistaPartidos, vistaPartido, vistaUsuarios, vistaHistorial, vistaArbitro, vistaDias, vistaDia, vistaImportar, vistaArbitrar, vistaMas } from './vistas/panel.js';
 import { importarCampeonato, importarAlumnos, aplicarFechas, enlazarCursos } from './importar.js';
@@ -107,6 +108,12 @@ export async function rutaPanel(request, env, url, yo) {
       uno(db, 'SELECT COUNT(*) AS n FROM torneos'), uno(db, 'SELECT COUNT(*) AS n FROM cursos'), uno(db, 'SELECT COUNT(*) AS n FROM alumnos WHERE activo = 1'),
     ]);
     return html(vistaImportar({ yo, hayTorneos: t.n > 0, resumen: { cursos: c.n, alumnos: a.n } }));
+  }
+
+  // Publicaciones por paralelo (el navegador envía JSON al marcar una como enviada).
+  if (ruta === '/panel/publicaciones/') {
+    if (!yo.editor) return error('Tu rol no permite esta sección.', 403);
+    return rutaPublicaciones(request, env, url, yo);
   }
 
   const f = post ? await request.formData().catch(() => new FormData()) : null;

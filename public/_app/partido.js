@@ -49,7 +49,7 @@
     }
     relato.textContent = '';
     if (!estado.eventos.length) {
-      relato.appendChild(L.crear('li', 'r-sistema', p.estado === 'programado' ? 'El partido aún no empieza. Aquí verás cada gol, tarjeta y cambio al instante.' : 'Sin registros todavía.'));
+      relato.appendChild(L.crear('li', 'r-sistema r-vacio', p.estado === 'programado' ? 'El partido aún no empieza. Aquí verás cada gol, tarjeta y cambio al instante.' : 'Sin registros todavía.'));
     }
     estado.eventos.forEach(function (ev) { relato.appendChild(L.fila(ev, p.torneo.disciplina)); });
     pintarReloj();

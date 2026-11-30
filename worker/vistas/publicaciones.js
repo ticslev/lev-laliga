@@ -1,0 +1,42 @@
+// Panel → Publicaciones: una imagen por paralelo (post del día o historia de la semana).
+import { e, fechaCorta } from '../util.js';
+import { panelPagina } from './panel.js';
+import { simbolo, iconoDeporte, BALONES } from './logo.js';
+
+export function vistaPublicaciones({ yo, dias, dia, modo, clave, formato, items, qrSitio, semanaTexto, hoy }) {
+  if (!dia) {
+    return panelPagina({ titulo: 'Publicaciones', actual: 'publicaciones', yo, cuerpo: '<p class="vacio-panel">Todavía no hay días de juego. Importa el campeonato primero.</p>' });
+  }
+  const i = dias.findIndex((d) => d.numero === dia.numero);
+  const ant = dias[i - 1];
+  const sig = dias[i + 1];
+  const enlace = (d, m = modo) => `/panel/publicaciones/?dia=${d}&modo=${m}`;
+  const pendientes = items.filter((x) => x.estado !== 'enviado').length;
+  const cambios = items.filter((x) => x.estado === 'cambio').length;
+  const resumen = (it) => it.partidos.map((x) => `${x.competencia.replace('masculino', 'M').replace('femenino', 'F')} ${x.hora}${modo === 'semana' && x.fecha ? ' (' + fechaCorta(x.fecha, { hora: false }) + ')' : ''} · vs ${x.rival.nombre}`).join(' · ');
+  const cuerpo = `
+<p class="nota-panel">Una imagen por paralelo, armada con los datos actuales del calendario. Si cambias una fecha, una hora o una cancha, la imagen se actualiza sola; las que ya se enviaron quedan marcadas como <b>“Cambió: reenviar”</b>.</p>
+<nav class="dia-nav" aria-label="Días de juego">${ant ? `<a href="${enlace(ant.numero)}">‹ Día ${ant.numero}</a>` : '<span></span>'}
+<form method="get" class="dia-elegir"><input type="hidden" name="modo" value="${modo}"><select name="dia" aria-label="Día de juego">${dias.map((d) => `<option value="${d.numero}"${d.numero === dia.numero ? ' selected' : ''}>Día ${d.numero}${d.fecha ? ' · ' + e(fechaCorta(d.fecha, { hora: false })) : ''}</option>`).join('')}</select><button class="boton boton-chico boton-claro">Ir</button></form>
+${sig ? `<a href="${enlace(sig.numero)}">Día ${sig.numero} ›</a>` : '<span></span>'}</nav>
+<div class="pub-modos" role="group" aria-label="Formato">
+<a href="${enlace(dia.numero, 'dia')}"${modo === 'dia' ? ' aria-current="page"' : ''}><b>Post del día</b><small>4:5 · con la fecha</small></a>
+<a href="${enlace(dia.numero, 'semana')}"${modo === 'semana' ? ' aria-current="page"' : ''}><b>Historia de la semana</b><small>9:16 · ${e(semanaTexto || 'toda la semana')}</small></a>
+</div>
+${!dia.fecha ? '<p class="aviso">Este día de juego todavía no tiene fecha: la imagen dirá “Día de juego ' + dia.numero + '”. Pon las fechas en <a href="/panel/dias/">Días de juego</a>.</p>' : ''}
+${items.length ? `<button type="button" class="boton-grande pub-todas" id="pub-todas"><span><b>Descargar las ${items.length} imágenes</b><small>Un .zip con un archivo por paralelo${pendientes ? ` · ${pendientes} sin enviar` : ' · todas enviadas'}${cambios ? ` · ${cambios} con cambios` : ''}</small></span><span class="flecha-grande">↓</span></button>` : ''}
+<div class="caja pub-lista">${items.map((it, n) => `<article class="pub-item" data-i="${n}">
+<button type="button" class="pub-mini" data-ver="${n}" aria-label="Ver la imagen de ${e(it.cursoTexto)} ${e(it.equipo.nombre)}"><span class="pub-cargando">…</span></button>
+<div class="pub-texto"><b>${e(it.cursoTexto)} · ${e(it.equipo.nombre)}</b>
+<span class="pub-resumen">${iconoDeporte(it.partidos[0].disciplina, it.partidos[0].rama, 's')} ${e(resumen(it))}</span>
+<div class="pub-acciones"><button type="button" class="boton boton-chico pub-compartir" data-compartir="${n}">Compartir</button><button type="button" class="boton boton-chico boton-claro" data-descargar="${n}">Descargar</button>
+<span class="pub-estado pub-${it.estado}" data-estado="${n}">${it.estado === 'enviado' ? '✓ Enviado' : it.estado === 'cambio' ? 'Cambió: reenviar' : ''}</span></div></div>
+</article>`).join('') || '<p class="vacio-panel">No hay partidos de paralelos en este día.</p>'}</div>
+<dialog class="hoja pub-grande" id="pub-grande"><form method="dialog" class="hoja-caja"><img id="pub-grande-img" alt=""><div class="hoja-pie"><button value="cerrar" class="boton boton-claro">Cerrar</button></div></form></dialog>
+<div class="toast" id="toast" role="status" hidden><span id="toast-texto"></span></div>
+<script type="application/json" id="datos-publicaciones">${JSON.stringify({
+    modo, clave, formato, dia: dia.numero, fechaDia: dia.fecha, hoy, semanaTexto, items, qrSitio,
+    simbolo: simbolo(120, ''), balones: BALONES,
+  }).replace(/</g, '\\u003c')}</script>`;
+  return panelPagina({ titulo: 'Publicaciones', actual: 'publicaciones', yo, cuerpo, scripts: ['/_app/publicaciones.js'] });
+}

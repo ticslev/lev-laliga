@@ -167,6 +167,16 @@ const ESQUEMA = [
     creado TEXT NOT NULL,
     resuelto TEXT
   )`,
+  // Publicaciones por paralelo ya enviadas, con la huella de los datos que tenían.
+  `CREATE TABLE IF NOT EXISTS publicaciones (
+    curso_id INTEGER NOT NULL,
+    clave TEXT NOT NULL,
+    formato TEXT NOT NULL,
+    huella TEXT NOT NULL,
+    por TEXT,
+    fecha TEXT NOT NULL,
+    PRIMARY KEY (curso_id, clave, formato)
+  )`,
   `CREATE TABLE IF NOT EXISTS historial (
     id INTEGER PRIMARY KEY,
     usuario TEXT,
@@ -245,6 +255,10 @@ async function migrar(db) {
   ]);
   // Una sola vez: ajustes del reglamento 2026-2027 en los torneos ya cargados
   // (básquet a 2 tiempos de 10 min, Art. 28; sin suspensión por amarillas acumuladas, Art. 26).
+  const colores = await db.prepare("SELECT valor FROM ajustes WHERE clave = 'colores_paralelo'").first();
+  if (!colores) {
+    await db.batch([db.prepare(SQL_COLORES_PARALELO), db.prepare("INSERT INTO ajustes (clave, valor) VALUES ('colores_paralelo', '1') ON CONFLICT (clave) DO NOTHING")]);
+  }
   const hecho = await db.prepare("SELECT valor FROM ajustes WHERE clave = 'reglamento_2026'").first();
   if (!hecho) {
     await db.batch([
@@ -254,6 +268,16 @@ async function migrar(db) {
     ]);
   }
 }
+
+// Color de cada paralelo: el mismo en todas sus competencias, distinto dentro de su nivel
+// (todo Bachillerato cuenta como un solo nivel). Se usa en su escudo.
+const GRUPO_CURSO = "CASE WHEN nivel LIKE '%BGU%' OR nivel LIKE '%achiller%' THEN 'BGU' ELSE nivel END";
+export const SQL_COLORES_PARALELO = `UPDATE equipos SET color = CASE (
+    (SELECT COUNT(*) FROM cursos c, cursos c2 WHERE c.id = equipos.curso_id
+      AND (${GRUPO_CURSO.replaceAll('nivel', 'c2.nivel')}) = (${GRUPO_CURSO.replaceAll('nivel', 'c.nivel')}) AND c2.id < c.id) % 9)
+    WHEN 0 THEN 'turquesa' WHEN 1 THEN 'morado' WHEN 2 THEN 'naranja' WHEN 3 THEN 'azul' WHEN 4 THEN 'rojo'
+    WHEN 5 THEN 'verde' WHEN 6 THEN 'rosa' WHEN 7 THEN 'celeste' ELSE 'dorado' END
+  WHERE curso_id IS NOT NULL AND exhibicion = 0`;
 
 let listo = null;
 
