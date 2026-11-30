@@ -42,7 +42,7 @@ function selectorTorneos(torneos, actual, base) {
   return `<nav class="selector" aria-label="Torneo">
 ${grupos.size > 1 ? `<div class="selector-grupo"><span class="selector-titulo">Competencia</span><div class="pastillas">${[...grupos.entries()].map(([c, lista]) => {
     const destino = lista.find((t) => t.nivel === actual?.nivel) || lista[0];
-    return `<a class="pastilla" href="${base}?t=${e(destino.slug)}"${c === compActual ? ' aria-current="true"' : ''}>${e(c)}</a>`;
+    return `<a class="pastilla" href="${base}?t=${e(destino.slug)}"${c === compActual ? ' aria-current="true"' : ''}>${iconoDeporte(destino.disciplina, destino.rama, 's')}${e(c)}</a>`;
   }).join('')}</div></div>` : ''}
 ${niveles.length > 1 ? `<div class="selector-grupo"><span class="selector-titulo">Nivel</span><div class="pastillas pastillas-chicas">${niveles.map((t) => `<a class="pastilla" href="${base}?t=${e(t.slug)}"${t.id === actual?.id ? ' aria-current="page"' : ''}>${e(t.nivel || t.nombre)}</a>`).join('')}</div></div>` : ''}
 </nav>`;
@@ -96,7 +96,8 @@ function competencias(torneos) {
 export function vistaPortada({ enJuego, proximos, resultados, torneos, destacado, tabla, anotadoresTop, dia }) {
   const ticker = [...enJuego, ...resultados.slice(0, 4), ...proximos.slice(0, 4)].map(textoTicker);
   const principal = enJuego[0] || proximos[0] || resultados[0];
-  const disciplinas = [...new Set(torneos.map((t) => competenciaDe(t)))];
+  // Competencias con su ícono (el del primer torneo de cada una).
+  const disciplinas = [...new Map(torneos.map((t) => [competenciaDe(t), t])).entries()];
   const cuerpo = `
 ${ticker.length ? `<div class="cinta" aria-label="Resultados y próximos partidos"><div class="cinta-pista">${[...ticker, ...ticker].map((t, i) => `<span${i >= ticker.length ? ' aria-hidden="true"' : ''}>${e(t)}</span>`).join('')}</div></div>` : ''}
 <section class="contenedor seccion-mi-curso" id="mi-curso" data-tiene-cursos="${torneos.length ? 1 : 0}" hidden></section>
@@ -107,10 +108,10 @@ ${ticker.length ? `<div class="cinta" aria-label="Resultados y próximos partido
 <h1 class="heroe-titulo">JUGAMOS<br>COMO <span>EQUIPO</span></h1>
 <p class="heroe-texto">Fixture, posiciones, goleadores y cada partido minuto a minuto, alimentado por el árbitro desde la cancha.</p>
 <div class="acciones"><a class="boton boton-oro" href="/fixture/">Ver fixture</a><a class="boton boton-borde" href="/posiciones/">Tabla de posiciones</a></div>
-${disciplinas.length ? `<div class="chips">${disciplinas.map((d) => `<span class="chip">${e(d)}</span>`).join('')}</div>` : ''}
+${disciplinas.length ? `<div class="chips">${disciplinas.map(([d, t]) => `<span class="chip">${iconoDeporte(t.disciplina, t.rama, 's')}${e(d)}</span>`).join('')}</div>` : ''}
 </div>
 <div class="tarjeta-vivo entra entra-2">
-${principal ? `<div class="tv-arriba">${etiquetaEstado(principal)}<span>${e(principal.competencia || disciplina(principal).nombre)} · ${e(principal.nivel || principal.torneo_nombre)}${principal.lugar ? ' · ' + e(principal.lugar) : ''}</span></div>
+${principal ? `<div class="tv-arriba">${etiquetaEstado(principal)}<span>${iconoDeporte(principal.disciplina, principal.rama, 'm')} ${e(principal.competencia || disciplina(principal).nombre)} · ${e(principal.nivel || principal.torneo_nombre)}${principal.lugar ? ' · ' + e(principal.lugar) : ''}</span></div>
 ${marcadorGrande(principal)}` : `<div class="tv-vacio"><b>Muy pronto</b><p>Cuando los encargados publiquen el fixture, aquí aparecerá el partido destacado.</p></div>`}
 </div>
 </div>
@@ -296,7 +297,7 @@ export function vistaCalendario({ dias, enVivo, competenciasLista, filtro }) {
   const actual = dias.find((d) => d.partidos.some((p) => p.estado !== 'finalizado' && p.estado !== 'suspendido')) || dias[dias.length - 1];
   const filtros = competenciasLista.length > 1 ? `<nav class="selector" aria-label="Competencia"><div class="pastillas">
 <a class="pastilla" href="/calendario/"${!filtro ? ' aria-current="true"' : ''}>Todas</a>
-${competenciasLista.map((c) => `<a class="pastilla" href="/calendario/?c=${encodeURIComponent(c)}"${c === filtro ? ' aria-current="true"' : ''}>${e(c)}</a>`).join('')}</div></nav>` : '';
+${competenciasLista.map((c) => `<a class="pastilla" href="/calendario/?c=${encodeURIComponent(c.competencia)}"${c.competencia === filtro ? ' aria-current="true"' : ''}>${iconoDeporte(c.disciplina, c.rama, 's')}${e(c.competencia)}</a>`).join('')}</div></nav>` : '';
   const cuerpo = `<div class="contenedor seccion">
 <div class="cabeza-pagina"><div><p class="sobretitulo">Todos los partidos por día de juego</p><h1 class="titulo-pagina">CALENDARIO</h1></div>${actual ? `<a class="boton boton-oro" href="#dia-${actual.numero}">Ir al día ${actual.numero}</a>` : ''}</div>
 ${filtros}
@@ -318,7 +319,7 @@ ${dias.length ? dias.map((d) => {
 export function vistaVivo({ enJuego, hoy }) {
   const cuerpo = `<div class="contenedor seccion">
 <div class="cabeza-pagina"><div><p class="sobretitulo">${e(fechaCorta(ahoraEcuador(), { hora: false }))}</p><h1 class="titulo-pagina">EN VIVO</h1></div><a class="boton boton-borde" href="/tv/">Modo TV</a></div>
-${enJuego.length ? `<div class="grilla-vivo">${enJuego.map((p) => `<div class="tarjeta-vivo"><div class="tv-arriba">${etiquetaEstado(p)}<span>${e(p.competencia || disciplina(p).nombre)} · ${e(p.nivel || p.torneo_nombre)}${p.lugar ? ' · ' + e(p.lugar) : ''}</span></div>${marcadorGrande(p)}</div>`).join('')}</div>` : `<div class="panel-oscuro vacio-grande"><b>No hay partidos en juego ahora</b><p>Cuando un árbitro inicie un partido, aparecerá aquí al instante.</p></div>`}
+${enJuego.length ? `<div class="grilla-vivo">${enJuego.map((p) => `<div class="tarjeta-vivo"><div class="tv-arriba">${etiquetaEstado(p)}<span>${iconoDeporte(p.disciplina, p.rama, 'm')} ${e(p.competencia || disciplina(p).nombre)} · ${e(p.nivel || p.torneo_nombre)}${p.lugar ? ' · ' + e(p.lugar) : ''}</span></div>${marcadorGrande(p)}</div>`).join('')}</div>` : `<div class="panel-oscuro vacio-grande"><b>No hay partidos en juego ahora</b><p>Cuando un árbitro inicie un partido, aparecerá aquí al instante.</p></div>`}
 <h2 class="titulo-seccion">PARTIDOS DE HOY</h2>
 <div class="panel-lista">${hoy.length ? hoy.map((p) => filaPartido(p, { mostrarTorneo: true })).join('') : vacio('No hay más partidos programados para hoy.')}</div>
 </div>`;

@@ -1013,3 +1013,10 @@ abbr { text-decoration: none; }
 .asig-partido b, .asig-partido small { grid-column: 2; }
 .ph-arriba .ic-dep, .tv-info .ic-dep { margin-right: 4px; }
 .mc-linea { display: flex; align-items: center; gap: 4px; }
+
+.ic-dep-ev { width: 22px; height: 22px; }
+.ic-dep-ev svg { width: 92%; height: 92%; }
+.arb-eventos li { grid-template-columns: 44px 22px 1fr; }
+.chip .ic-dep, .pastilla .ic-dep { margin-right: 6px; }
+.chip, .pastilla { display: inline-flex; align-items: center; }
+.tv-arriba span .ic-dep { margin-right: 4px; }
