@@ -1,5 +1,5 @@
 // Inicio de sesión con Google (OpenID Connect), solo cuentas del dominio del colegio.
-// Basado en el de Lev Link. Roles: admin, editor, arbitro.
+// Basado en el de Lev Link. Roles: admin, comite, editor, arbitro, vocal.
 import { uno, ejecutar } from './db.js';
 import { firmar, verificar, aleatorio, leerCookie, cookie, redirigir, deBase64url, ahoraISO } from './util.js';
 
@@ -9,8 +9,10 @@ const DURACION_SESION = 30 * 24 * 60 * 60; // 30 días
 
 export const ROLES = {
   admin: 'Administrador',
+  comite: 'Comité Organizador',
   editor: 'Editor',
   arbitro: 'Árbitro',
+  vocal: 'Vocal',
 };
 
 export function dominio(env) {
@@ -43,7 +45,8 @@ export async function usuarioActual(request, env) {
   }
   if (u.estado !== 'aprobado' || !ROLES[u.rol]) return null;
   u.admin = u.rol === 'admin';
-  u.editor = u.rol === 'admin' || u.rol === 'editor';
+  u.comite = u.rol === 'admin' || u.rol === 'comite';
+  u.editor = u.comite || u.rol === 'editor';
   return u;
 }
 

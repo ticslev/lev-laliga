@@ -4,22 +4,24 @@ import { escudo, NOMBRE } from './base.js';
 import { DISCIPLINAS, FASES, ESTADOS, RAMAS, disciplina, porGrupo } from '../datos.js';
 import { ROLES } from '../auth.js';
 import { simbolo } from './logo.js';
+import { BARRAS, llevaVocal, textoOrden } from '../reglamento.js';
 
-function opciones(obj, actual) {
+export function opciones(obj, actual) {
   return Object.entries(obj).map(([v, t]) => `<option value="${e(v)}"${String(v) === String(actual ?? '') ? ' selected' : ''}>${e(t)}</option>`).join('');
 }
 
-function campo(etiqueta, control, ayuda = '') {
+export function campo(etiqueta, control, ayuda = '') {
   return `<label class="campo"><span>${e(etiqueta)}</span>${control}${ayuda ? `<small>${e(ayuda)}</small>` : ''}</label>`;
 }
 
-function texto(nombre, valor = '', extra = '') {
+export function texto(nombre, valor = '', extra = '') {
   return `<input name="${nombre}" value="${e(valor ?? '')}" ${extra}>`;
 }
 
 export function panelPagina({ titulo, actual = '', yo, cuerpo, aviso, errorTexto, scripts = [] }) {
   const enlaces = yo.editor
     ? [['inicio', '/panel/', 'Inicio'], ['dias', '/panel/dias/', 'Días de juego'], ['torneos', '/panel/torneos/', 'Torneos y equipos'], ['partidos', '/panel/partidos/', 'Partidos'],
+      ['asignar', '/panel/asignar/', 'Árbitros y vocales'], ...(yo.comite ? [['comite', '/panel/comite/', 'Comité Organizador']] : []),
       ...(yo.admin ? [['importar', '/panel/importar/', 'Importar desde Excel'], ['usuarios', '/panel/usuarios/', 'Usuarios y roles']] : []), ['historial', '/panel/historial/', 'Historial']]
     : [['inicio', '/panel/', 'Mis partidos']];
   return `<!doctype html>
@@ -70,10 +72,21 @@ function filaPanelPartido(p, yo) {
   const marcador = p.estado === 'programado' ? 'vs' : p.marcador ? `${p.goles_local} – ${p.goles_visita}` : p.ganador === 'empate' ? 'empate' : p.ganador === 'local' ? '✓ ganó –' : p.ganador === 'visita' ? '– ganó ✓' : `${p.goles_local} – ${p.goles_visita}`;
   return `<div class="pp-fila">
 <span class="pp-fecha">${p.fecha ? e(fechaCorta(p.fecha)) : p.dia ? `Día ${p.dia}${p.hora ? ' · ' + e(p.hora) : ''}` : 'Sin fecha'}</span>
-<span class="pp-partido"><b>${e(p.local_nombre || p.etiqueta_local || 'Por definir')} <span class="pp-marcador">${marcador}</span> ${e(p.visita_nombre || p.etiqueta_visita || 'Por definir')}</b><small>${e(p.torneo_nombre)}${p.lugar ? ' · ' + e(p.lugar) : ''}${p.fase !== 'grupos' ? ' · ' + e(FASES[p.fase]) : p.jornada ? ' · J' + p.jornada : ''}${p.arbitro_email ? ' · ' + e(p.arbitro_email.split('@')[0]) : ' · sin árbitro'}</small></span>
-${chipEstado(p)}
-<span class="pp-acciones">${p.local_id && p.visita_id ? `<a class="boton boton-chico boton-morado" href="/arbitro/${p.id}/">${p.estado === 'finalizado' ? 'Acta' : 'Arbitrar'}</a>` : ''}${yo.editor ? `<a class="boton boton-chico boton-claro" href="/panel/partidos/${p.id}/">Editar</a>` : ''}</span>
+<span class="pp-partido"><b>${e(p.local_nombre || p.etiqueta_local || 'Por definir')} <span class="pp-marcador">${marcador}</span> ${e(p.visita_nombre || p.etiqueta_visita || 'Por definir')}</b><small>${e(p.torneo_nombre)}${p.lugar ? ' · ' + e(p.lugar) : ''}${p.fase !== 'grupos' ? ' · ' + e(FASES[p.fase]) : p.jornada ? ' · J' + p.jornada : ''}${p.arbitro_email ? ' · árbitro ' + e(p.arbitro_email.split('@')[0]) : ' · sin árbitro'}${llevaVocal(p) ? (p.vocal_email ? ' · vocal ' + e(p.vocal_email.split('@')[0]) : ' · sin vocal') : ''}</small></span>
+${chipEstado(p)}${p.hoja_estado === 'cerrada' ? '<span class="chip-estado chip-lila">Hoja cerrada</span>' : p.hoja_estado === 'validada' ? '<span class="chip-estado chip-ok">Hoja validada</span>' : ''}
+<span class="pp-acciones">${p.local_id && p.visita_id ? accionesMesa(p, yo) : ''}${yo.editor ? `<a class="boton boton-chico boton-claro" href="/panel/partidos/${p.id}/">Editar</a>` : ''}</span>
 </div>`;
+}
+
+// Botones del partido según el rol y el momento: verificar (vocal), arbitrar/anotar, hoja.
+function accionesMesa(p, yo) {
+  const vocal = yo.rol === 'vocal';
+  const conVocal = llevaVocal(p);
+  const b = [];
+  if (p.estado === 'programado' && conVocal && !p.verificado && (vocal || yo.editor)) b.push(`<a class="boton boton-chico boton-dorado" href="/arbitro/${p.id}/verificar/">Verificar</a>`);
+  if (p.estado !== 'finalizado') b.push(`<a class="boton boton-chico boton-morado" href="/arbitro/${p.id}/">${vocal ? 'Anotar' : 'Arbitrar'}</a>`);
+  if (p.estado === 'finalizado' || p.estado === 'suspendido') b.push(`<a class="boton boton-chico boton-morado" href="/arbitro/${p.id}/${conVocal || yo.editor ? 'cierre/' : ''}">${conVocal ? 'Hoja' : 'Acta'}</a>`);
+  return b.join('');
 }
 
 // ---------- Inicio ----------
@@ -81,7 +94,7 @@ ${chipEstado(p)}
 export function vistaInicio({ yo, enJuego, hoy, mios, sinArbitro, hayTorneos, pendientes, dia, canchas = [], sinResultado = [], aviso, errorTexto }) {
   if (!yo.editor) {
     return panelPagina({ titulo: 'Mis partidos', actual: 'inicio', yo, cuerpo: `
-<p class="nota-panel">Estos son los partidos que te asignaron. Toca “Arbitrar” desde tu celular en la cancha.</p>
+<p class="nota-panel">${yo.rol === 'vocal' ? 'Estos son los partidos donde eres vocal. Llega 10 minutos antes, toca “Verificar” para la nómina y los tutores, anota durante el partido y al final recoge las firmas (Arts. 9 y 10).' : 'Estos son los partidos que te asignaron. Toca “Arbitrar” desde tu celular en la cancha.'}</p>
 <div class="caja">${mios.length ? mios.map((p) => filaPanelPartido(p, yo)).join('') : '<p class="vacio-panel">No tienes partidos asignados por ahora.</p>'}</div>` });
   }
   const pct = dia && dia.total ? dia.hechos / dia.total : 0;
@@ -143,18 +156,19 @@ export function vistaTorneo({ yo, t, equipos, partidos, tabla, avisosEmpate, cur
   const grupos = [...new Set(equipos.map((q) => q.grupo).filter(Boolean))].sort();
   const cuerpo = `
 <p class="migas"><a href="/panel/torneos/">Torneos</a> › ${e(t.nombre)} · <a href="/fixture/?t=${e(t.slug)}" target="_blank" rel="noopener">ver en el sitio ↗</a></p>
-${avisosEmpate.length ? `<p class="aviso" role="alert"><b>Empates por resolver</b> (la fase final no se llena hasta resolverlos): ${avisosEmpate.map((a) => `${e(a.equipos.join(' y '))} por el ${a.puesto}.º puesto${a.grupo ? ' del grupo ' + e(a.grupo) : ''}`).join('; ')}. Jueguen el partido extra y anota 1 al ganador en la columna “Desempate” de la tabla.</p>` : ''}
+${avisosEmpate.length ? `<p class="aviso" role="alert"><b>Empate total por resolver</b> (la fase final no se llena hasta resolverlo): ${avisosEmpate.map((a) => `${e(a.equipos.join(' y '))} por el ${a.puesto}.º puesto${a.grupo ? ' del grupo ' + e(a.grupo) : ''}`).join('; ')}. Quedaron iguales en todos los criterios: hagan el sorteo público y anota el orden en la columna “Sorteo” (1 = primero).</p>` : ''}
+${tabla.some((f) => f.sinMarcador) ? '<p class="aviso">Hay partidos cargados solo con el ganador: la tabla no puede usar la diferencia de goles o puntos de esos partidos. Carga el marcador (hoja de marcador o vocalía).</p>' : ''}
 <div class="dos-columnas">
 <section>
-<h2 class="subtitulo-panel">Tabla y desempate</h2>
+<h2 class="subtitulo-panel">Tabla y sorteo</h2>
 ${tabla.length ? `<form method="post" class="caja formulario">
-<input type="hidden" name="accion" value="desempate">
+<input type="hidden" name="accion" value="sorteo">
 ${porGrupo(tabla).map(({ grupo, filas }) => `${grupo ? `<h3 class="subtitulo-caja">Grupo ${e(grupo)}</h3>` : ''}
-<div class="tabla-panel"><div class="tp-cab"><span>#</span><span>Equipo</span><span>PJ</span><span>G</span><span>Pts</span><span>Desempate</span></div>
-${filas.map((f) => `<div class="tp-fila${f.pos <= t.clasifican ? ' tp-clasifica' : ''}"><span>${f.pos}</span><span>${e(f.nombre)}</span><span>${f.pj}</span><span>${f.g}</span><b>${f.pts}</b>
-<input type="number" name="desempate_${f.id}" value="${f.desempate}" min="0" max="9" aria-label="Desempate de ${e(f.nombre)}"></div>`).join('')}</div>`).join('')}
-<p class="nota-panel">Desempate: escribe 1 al ganador del partido extra cuando dos equipos quedan iguales en puntos y victorias.</p>
-<button class="boton boton-claro">Guardar desempate</button>
+<div class="tabla-panel"><div class="tp-cab"><span>#</span><span>Equipo</span><span>PJ</span><span>DIF</span><span>Pts</span><span>Sorteo</span></div>
+${filas.map((f) => `<div class="tp-fila${f.pos <= t.clasifican ? ' tp-clasifica' : ''}"><span>${f.pos}</span><span>${e(f.nombre)}${f.empateCon ? ' <small class="en-linea">· empate total</small>' : ''}</span><span>${f.pj}</span><span>${f.dg > 0 ? '+' : ''}${f.dg}</span><b>${f.pts}</b>
+<input type="number" name="sorteo_${f.id}" value="${f.sorteo || ''}" min="0" max="20" aria-label="Orden del sorteo de ${e(f.nombre)}"></div>`).join('')}</div>`).join('')}
+<p class="nota-panel">Orden: ${e(textoOrden(t.disciplina))}. El sorteo solo se usa si dos equipos quedan iguales en todo: escribe el orden que salió (1 = primero).</p>
+<button class="boton boton-claro">Guardar sorteo</button>
 </form>` : '<p class="vacio-panel">Sin equipos todavía.</p>'}
 
 <h2 class="subtitulo-panel">Equipos (${equipos.length})</h2>
@@ -211,8 +225,7 @@ ${campo('Puntos por ganar', `<input type="number" name="puntos_ganar" value="${t
 ${campo('Puntos por empatar', `<input type="number" name="puntos_empatar" value="${t.puntos_empatar}" min="0" max="10">`)}
 ${campo('Puntos por perder', `<input type="number" name="puntos_perder" value="${t.puntos_perder}" min="0" max="10">`)}
 ${campo(grupos.length ? 'Clasifican por grupo' : 'Clasifican a la fase final', `<input type="number" name="clasifican" value="${t.clasifican}" min="0" max="16">`)}
-${campo('Amarillas para suspensión', `<input type="number" name="amarillas_suspension" value="${t.amarillas_suspension}" min="0" max="10">`, '0 = no se suspende por amarillas')}
-${campo('Orden de la tabla', `<select name="desempate">${opciones({ ganados: 'Puntos, ganados, partido extra', diferencia: 'Puntos, diferencia, goles a favor' }, t.desempate)}</select>`)}
+<p class="nota-panel">Orden de la tabla y tarjetas según el reglamento: ${e(textoOrden(t.disciplina))}. Las amarillas no se acumulan entre partidos; dos en un partido o una roja dejan al jugador sin el siguiente partido hasta que revise el Comité (Arts. 26 y 36).</p>
 </div>
 ${campo('Reglamento (se muestra en Posiciones)', `<textarea name="reglamento" rows="5" maxlength="5000">${e(t.reglamento || '')}</textarea>`)}
 <label class="casilla"><input type="checkbox" name="visible" value="1"${t.visible ? ' checked' : ''}> Público en el sitio</label>
@@ -308,7 +321,8 @@ ${campo('Hora', `<input type="time" name="hora" value="${e(p.hora || '')}">`)}
 ${campo('Fecha (solo si no tiene día de juego)', `<input type="datetime-local" name="fecha" value="${e(!p.dia && p.fecha ? (p.fecha.length > 10 ? p.fecha : p.fecha + 'T00:00') : '')}">`)}
 ${campo('Cancha', texto('lugar', p.lugar, 'maxlength="60" placeholder="Cancha sintética"'))}
 ${campo('Ronda', `<input type="number" name="jornada" value="${p.jornada ?? ''}" min="1" max="99">`)}
-${campo('Árbitro', `<select name="arbitro"><option value="">Sin asignar</option>${arbitros.map((a) => `<option value="${e(a.email)}"${a.email === p.arbitro_email ? ' selected' : ''}>${e(a.nombre || a.email)} (${e(ROLES[a.rol] || a.rol)})</option>`).join('')}</select>`, 'Solo aparecen cuentas con rol de árbitro, editor o administrador.')}
+${campo('Árbitro', `<select name="arbitro"><option value="">Sin asignar</option>${arbitros.filter((a) => a.rol !== 'vocal').map((a) => `<option value="${e(a.email)}"${a.email === p.arbitro_email ? ' selected' : ''}>${e(a.nombre || a.email)} (${e(ROLES[a.rol] || a.rol)})</option>`).join('')}</select>`, 'Cuentas con rol de árbitro, editor, Comité o administrador.')}
+${campo('Vocal', `<select name="vocal"><option value="">Sin asignar</option>${arbitros.map((a) => `<option value="${e(a.email)}"${a.email === p.vocal_email ? ' selected' : ''}>${e(a.nombre || a.email)} (${e(ROLES[a.rol] || a.rol)})</option>`).join('')}</select>`, 'Obligatorio en Básica Superior y Bachillerato (Art. 9).')}
 </div>`;
 }
 
@@ -362,7 +376,7 @@ ${campo('Nota', texto('nota', p.nota, 'maxlength="200" placeholder="Ganó por wa
 export function vistaUsuarios({ yo, usuarios, admins, aviso, errorTexto }) {
   const estados = { aprobado: 'Con acceso', pendiente: 'Pendiente', bloqueado: 'Bloqueado' };
   const cuerpo = `
-<p class="nota-panel">Las personas entran con su cuenta @lev.edu.ec. La primera vez quedan pendientes hasta que les des un rol. <b>Editor</b>: torneos, equipos y partidos. <b>Árbitro</b>: solo los partidos que le asignen.</p>
+<p class="nota-panel">Las personas entran con su cuenta @lev.edu.ec. La primera vez quedan pendientes hasta que les des un rol. <b>Comité Organizador</b>: todo lo del editor, más revisar hojas de vocalía, suspensiones, reclamos y sorteos. <b>Editor</b>: torneos, equipos y partidos. <b>Árbitro</b> y <b>Vocal</b>: solo los partidos que les asignen.</p>
 <div class="caja">
 ${usuarios.map((u) => {
     const fijo = admins.includes(u.email);
@@ -414,8 +428,11 @@ ${['local', 'visita'].map((lado) => `<section class="arb-lado arb-${lado}">
 <h2 class="arb-lado-nombre c-${e(lado === 'local' ? p.local_color : p.visita_color)}">${e(lado === 'local' ? p.local_nombre : p.visita_nombre)}</h2>
 <div class="arb-botones-gol${varios ? ' varios' : ''}">${d.botones.map((b) => `<button type="button" class="arb-gol" data-tipo="gol" data-lado="${lado}" data-valor="${b.valor}"${b.sinJugador ? ' data-sin-jugador="1"' : ''}>${b.etiqueta === 'GOL' ? '+ GOL' : e(b.etiqueta)}${!varios && !b.sinJugador ? '<small>quién, después</small>' : ''}</button>`).join('')}</div>
 ${d.tarjetas ? `<div class="arb-tarjetas"><button type="button" class="arb-amarilla" data-tipo="amarilla" data-lado="${lado}">Amarilla</button><button type="button" class="arb-roja" data-tipo="roja" data-lado="${lado}">Roja</button></div>` : ''}
+${d.faltas ? `<button type="button" class="arb-falta" data-tipo="falta" data-lado="${lado}">+ Falta</button><p class="arb-faltas" id="arb-faltas-${lado}"></p>` : ''}
 </section>`).join('')}
 </div>
+<div class="arb-reglamento" id="arb-reglamento" role="status" hidden></div>
+<div class="arb-duplicados" id="arb-duplicados" hidden></div>
 <div class="arb-pendiente" id="arb-pendiente" hidden>
 <div class="arb-pendiente-cab"><b id="arb-pendiente-texto"></b><button type="button" id="arb-pendiente-cerrar" aria-label="Cerrar">×</button></div>
 <div class="arb-sugeridos" id="arb-sugeridos"></div>
@@ -423,6 +440,7 @@ ${d.tarjetas ? `<div class="arb-tarjetas"><button type="button" class="arb-amari
 <p class="arb-ultimo" id="arb-ultimo"></p>
 <footer class="arb-pie">
 ${d.botones[0].sinJugador ? '<span></span>' : '<button type="button" id="arb-cambio">Cambio</button>'}
+<button type="button" id="arb-novedad">Novedad</button>
 <button type="button" id="arb-periodo-boton"></button>
 <button type="button" id="arb-deshacer" class="arb-deshacer">Deshacer</button>
 </footer>
@@ -433,7 +451,20 @@ ${d.botones[0].sinJugador ? '<span></span>' : '<button type="button" id="arb-cam
 <div class="hoja-pie"><button value="cancelar" class="boton boton-claro">Cerrar</button></div>
 </form>
 </dialog>
-<script type="application/json" id="datos-arbitro">${JSON.stringify({ ...datos.estado, nominas: datos.nominas, disciplina: { tarjetas: d.tarjetas, periodoNombre: d.periodoNombre, marcador: d.marcador }, editor: yo.editor }).replace(/</g, '\\u003c')}</script>
+<dialog class="hoja" id="novedad"><form method="dialog" class="hoja-caja nov">
+<h2>Novedad</h2>
+<div class="nov-tipos">${[...(d.faltas ? [['tecnica', 'Falta técnica'], ['descalificante', 'Descalificante']] : []), ['lesion', 'Lesión'], ['conducta', 'Conducta'], ['barras', 'Barras'], ['nota', 'Nota']]
+    .map(([v, t]) => `<button type="button" data-nov="${v}">${t}</button>`).join('')}</div>
+<div class="nov-lados"><button type="button" data-nov-lado="local">${e(p.local_nombre)}</button><button type="button" data-nov-lado="visita">${e(p.visita_nombre)}</button></div>
+<div class="nov-personas" id="nov-personas" hidden></div>
+<div class="nov-barras" id="nov-barras" hidden>${BARRAS.map((t, i) => `<button type="button" data-nivel="${i}">${e(t)}</button>`).join('')}</div>
+<label class="campo"><span>Qué pasó (hechos, sin opiniones · Art. 10)</span><textarea id="nov-detalle" rows="3" maxlength="300"></textarea></label>
+<label class="campo"><span>Decisión del árbitro</span><input id="nov-decision" maxlength="140" list="nov-decisiones" placeholder="Advertencia, sigue el juego…"></label>
+<datalist id="nov-decisiones"><option value="Advertencia"><option value="Sigue el juego"><option value="Detuvo el juego"><option value="Expulsión"><option value="Retiro de la persona"></datalist>
+<p class="nota-panel" id="nov-efecto"></p>
+<div class="hoja-pie"><button value="cancelar" class="boton boton-claro">Cancelar</button><button type="button" class="boton boton-morado" id="nov-guardar">Guardar novedad</button></div>
+</form></dialog>
+<script type="application/json" id="datos-arbitro">${JSON.stringify({ ...datos.estado, nominas: datos.nominas, disciplina: { tarjetas: d.tarjetas, faltas: Boolean(d.faltas), periodoNombre: d.periodoNombre, marcador: d.marcador }, editor: yo.editor }).replace(/</g, '\\u003c')}</script>
 </div>`;
   return panelPagina({ titulo: `Árbitro · ${p.local_nombre} vs ${p.visita_nombre}`, yo, cuerpo, scripts: ['/_app/eventos.js', '/_app/arbitro.js'] }).replace('<body class="panel">', '<body class="panel modo-arbitro">');
 }
@@ -581,7 +612,10 @@ export function vistaMas({ yo }) {
     ['/panel/dias/', 'Días de juego', 'Fechas, feriados y posponer'],
     ['/panel/torneos/', 'Torneos y equipos', 'Tablas, desempate, equipos y convocados'],
     ['/panel/partidos/', 'Partidos', 'Editar horarios, canchas y árbitros'],
-    ...(yo.admin ? [['/panel/importar/', 'Importar desde Excel', 'Campeonato y lista de alumnos'], ['/panel/usuarios/', 'Usuarios y roles', 'Editores y árbitros']] : []),
+    ['/panel/asignar/', 'Árbitros y vocales', 'Asignar por día de juego'],
+    ...(yo.comite ? [['/panel/comite/', 'Comité Organizador', 'Hojas, suspensiones, reclamos y sorteos']] : []),
+    ['/reglamento/', 'Reglamento', 'Los 44 artículos y el PDF'],
+    ...(yo.admin ? [['/panel/importar/', 'Importar desde Excel', 'Campeonato y lista de alumnos'], ['/panel/usuarios/', 'Usuarios y roles', 'Comité, editores, árbitros y vocales']] : []),
     ['/panel/historial/', 'Historial', 'Quién cambió qué'],
     ['/', 'Ver el sitio', 'laliga.lev.edu.ec'],
   ];

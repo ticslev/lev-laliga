@@ -1,5 +1,6 @@
 // Consultas y cálculos del campeonato: posiciones, goleadores, fair play, suspensiones, fixture.
 import { uno, todos, ejecutar } from './db.js';
+import { ordenarTabla, llevaVocal, enCancha, categoriaNivel, CATEGORIAS, marcadorIncomparecencia } from './reglamento.js';
 
 // Cómo se juega y se cuenta cada disciplina.
 export const DISCIPLINAS = {
@@ -13,7 +14,7 @@ export const DISCIPLINAS = {
   },
   basquet: {
     nombre: 'Básquet', marcador: 'puntos', anotadores: 'Anotadores', unidad: 'puntos', empates: false, tarjetas: false,
-    botones: [{ valor: 1, etiqueta: '+1' }, { valor: 2, etiqueta: '+2' }, { valor: 3, etiqueta: '+3' }], periodos: 4, minutos: 10, periodoNombre: 'cuarto',
+    botones: [{ valor: 1, etiqueta: '+1' }, { valor: 2, etiqueta: '+2' }, { valor: 3, etiqueta: '+3' }], periodos: 2, minutos: 10, periodoNombre: 'tiempo', faltas: true,
   },
   voley: {
     nombre: 'Ecuavóley', marcador: 'sets', anotadores: null, unidad: 'sets', empates: false, tarjetas: false,
@@ -139,13 +140,25 @@ export async function alumnosDelEquipo(db, equipoId) {
     WHERE q.id = ? AND a.activo = 1 ORDER BY a.nombre_completo`, equipoId);
 }
 
-// Todo lo que necesita la página del partido y el panel del árbitro.
-export async function estadoPartido(db, id) {
+// Registros que solo ven el árbitro, el vocal y el Comité (no salen en la página pública).
+export const TIPOS_INTERNOS = new Set(['lesion', 'conducta', 'barras', 'nota']);
+
+// Versión pública del estado: sin novedades internas ni decisiones del árbitro.
+export function paraPublico(estado) {
+  if (!estado) return estado;
+  return {
+    ...estado,
+    eventos: estado.eventos.filter((ev) => !TIPOS_INTERNOS.has(ev.tipo)).map((ev) => ({ ...ev, decision: undefined, duplicadoDe: undefined, origen: undefined })),
+  };
+}
+
+// Todo lo que necesita la página del partido y el panel del árbitro (completo = con las novedades internas).
+export async function estadoPartido(db, id, { completo = false } = {}) {
   const p = await partido(db, id);
   if (!p) return null;
   const torneo = await uno(db, 'SELECT * FROM torneos WHERE id = ?', p.torneo_id);
   const eventos = await eventosDe(db, id);
-  return {
+  const estado = {
     ahora: Date.now(),
     partido: {
       id: p.id, estado: p.estado, estadoTexto: ESTADOS[p.estado] || p.estado, fase: FASES[p.fase] || p.fase,
@@ -155,36 +168,35 @@ export async function estadoPartido(db, id) {
       local: { id: p.local_id, nombre: p.local_nombre || p.etiqueta_local || 'Por definir', sigla: p.local_sigla || '?', color: p.local_color || 'gris' },
       visita: { id: p.visita_id, nombre: p.visita_nombre || p.etiqueta_visita || 'Por definir', sigla: p.visita_sigla || '?', color: p.visita_color || 'gris' },
       ganador: p.ganador, marcador: p.marcador, faseCodigo: p.fase, dia: p.dia, hora: p.hora,
-      torneo: { nombre: torneo.nombre, slug: torneo.slug, disciplina: torneo.disciplina, periodos: torneo.periodos, minutos: torneo.minutos_periodo, empates: disciplina(torneo).empates },
+      incomparecencia: p.incomparecencia || null, verificado: Boolean(p.verificado), hoja: p.hoja_estado || 'abierta',
+      penalesLocal: p.penales_local, penalesVisita: p.penales_visita,
+      torneo: {
+        nombre: torneo.nombre, slug: torneo.slug, disciplina: torneo.disciplina, periodos: torneo.periodos, minutos: torneo.minutos_periodo,
+        empates: disciplina(torneo).empates, vocal: llevaVocal(torneo), categoria: CATEGORIAS[categoriaNivel(torneo.nivel)], enCancha: enCancha(torneo),
+      },
     },
     eventos: eventos.map((ev) => ({
       id: ev.id, tipo: ev.tipo, equipoId: ev.equipo_id, equipo: ev.equipo, sigla: ev.sigla, valor: ev.valor,
       minuto: ev.minuto, periodo: ev.periodo, jugador: ev.jugador, dorsal: ev.dorsal, jugador2: ev.jugador2, detalle: ev.detalle, clienteId: ev.cliente_id, jugadorId: ev.jugador_id,
+      decision: ev.decision, duplicadoDe: ev.duplicado_de, origen: ev.autor && p.vocal_email && ev.autor === p.vocal_email ? 'vocal' : ev.autor && p.arbitro_email && ev.autor === p.arbitro_email ? 'arbitro' : 'panel',
     })),
   };
+  return completo ? estado : paraPublico(estado);
 }
 
 // ---------- Posiciones ----------
 
 // Quién ganó: lo anotado como ganador (resultado rápido o penales) o, si no, el marcador.
 export function resultadoDe(p) {
+  if (p.incomparecencia === 'ambos') return 'ninguno';
   if (p.ganador === 'local' || p.ganador === 'visita' || p.ganador === 'empate') return p.ganador;
   if (p.goles_local > p.goles_visita) return 'local';
   if (p.goles_local < p.goles_visita) return 'visita';
   return 'empate';
 }
 
-function ordenar(filas, torneo) {
-  const porGanados = torneo.desempate !== 'diferencia';
-  return filas.sort((a, b) =>
-    b.pts - a.pts ||
-    (porGanados ? b.g - a.g || b.desempate - a.desempate : 0) ||
-    b.dg - a.dg || b.gf - a.gf || a.fairplay - b.fairplay ||
-    (porGanados ? 0 : b.desempate - a.desempate) ||
-    a.nombre.localeCompare(b.nombre, 'es'));
-}
-
-// Filas de la tabla (sin los equipos de exhibición), ordenadas dentro de cada grupo.
+// Filas de la tabla (sin los equipos de exhibición), ordenadas dentro de cada grupo
+// según el reglamento (Arts. 25 y 33). "empateCon" marca a los que quedan iguales en todo.
 export async function posiciones(db, torneo) {
   const equipos = await todos(db, 'SELECT * FROM equipos WHERE torneo_id = ? AND exhibicion = 0 ORDER BY nombre', torneo.id);
   const partidos = await todos(db, `SELECT * FROM partidos WHERE torneo_id = ? AND fase = 'grupos' AND estado = 'finalizado'
@@ -192,27 +204,39 @@ export async function posiciones(db, torneo) {
   const fp = await fairPlay(db, torneo.id);
   const fpPor = new Map(fp.map((f) => [f.id, f.puntos]));
   const tabla = new Map(equipos.map((eq) => [eq.id, {
-    id: eq.id, nombre: eq.nombre, sigla: eq.sigla, color: eq.color, grupo: eq.grupo || '', desempate: eq.desempate || 0,
-    pj: 0, g: 0, e: 0, p: 0, gf: 0, gc: 0, dg: 0, pts: 0, forma: [], fairplay: fpPor.get(eq.id) || 0,
+    id: eq.id, nombre: eq.nombre, sigla: eq.sigla, color: eq.color, grupo: eq.grupo || '', sorteo: eq.sorteo || 0,
+    pj: 0, g: 0, e: 0, p: 0, gf: 0, gc: 0, dg: 0, pts: 0, forma: [], fairplay: fpPor.get(eq.id) || 0, sinMarcador: 0,
   }]));
+  const validos = [];
   for (const pa of partidos) {
     const l = tabla.get(pa.local_id);
     const v = tabla.get(pa.visita_id);
     if (!l || !v) continue; // partido contra un equipo de exhibición: no cuenta
     const r = resultadoDe(pa);
-    const anotar = (fila, gano, a, b) => {
+    validos.push({ local_id: pa.local_id, visita_id: pa.visita_id, resultado: r });
+    const wo = pa.incomparecencia;
+    const anotar = (fila, lado, a, b) => {
       fila.pj++;
-      if (pa.marcador) { fila.gf += a; fila.gc += b; }
+      if (pa.marcador) { fila.gf += a; fila.gc += b; } else fila.sinMarcador++;
+      const gano = r === lado;
+      const noVino = wo === 'ambos' || wo === lado;
+      if (wo === 'ambos') {
+        // Arts. 21 y 29: los dos pierden con cero puntos; en fútbol, -3 de diferencia a cada uno.
+        fila.p++; fila.forma.push('P');
+        if (torneo.disciplina !== 'basquet') fila.gc += marcadorIncomparecencia(torneo.disciplina);
+        return;
+      }
       if (r === 'empate') { fila.e++; fila.pts += torneo.puntos_empatar; fila.forma.push('E'); }
       else if (gano) { fila.g++; fila.pts += torneo.puntos_ganar; fila.forma.push('G'); }
-      else { fila.p++; fila.pts += torneo.puntos_perder; fila.forma.push('P'); }
+      else { fila.p++; fila.pts += noVino ? 0 : torneo.puntos_perder; fila.forma.push('P'); }
     };
-    anotar(l, r === 'local', pa.goles_local, pa.goles_visita);
-    anotar(v, r === 'visita', pa.goles_visita, pa.goles_local);
+    anotar(l, 'local', pa.goles_local, pa.goles_visita);
+    anotar(v, 'visita', pa.goles_visita, pa.goles_local);
   }
   const filas = [...tabla.values()].map((f) => ({ ...f, dg: f.gf - f.gc, forma: f.forma.slice(-5) }));
   const grupos = [...new Set(filas.map((f) => f.grupo))].sort();
-  return grupos.flatMap((gr) => ordenar(filas.filter((f) => f.grupo === gr), torneo).map((f, i) => ({ ...f, pos: i + 1 })));
+  const puntos = { ganar: torneo.puntos_ganar, empatar: torneo.puntos_empatar };
+  return grupos.flatMap((gr) => ordenarTabla(filas.filter((f) => f.grupo === gr), validos, torneo.disciplina, puntos).map((f, i) => ({ ...f, pos: i + 1 })));
 }
 
 // Agrupa las filas por grupo: [{ grupo: 'A', filas: [...] }, ...]
@@ -229,9 +253,6 @@ export function porGrupo(filas) {
 // (semifinales cruzadas 1.º vs 2.º del otro grupo), también entre los que clasifican.
 export function empatesEnLaLinea(filas, torneo) {
   const avisos = [];
-  const iguales = (a, b) => (torneo.desempate === 'diferencia'
-    ? a.pts === b.pts && a.dg === b.dg && a.gf === b.gf && a.desempate === b.desempate
-    : a.pts === b.pts && a.g === b.g && a.desempate === b.desempate);
   for (const { grupo, filas: lista } of porGrupo(filas)) {
     const k = torneo.clasifican;
     if (!k || !lista.length || !lista.some((f) => f.pj > 0)) continue;
@@ -239,7 +260,7 @@ export function empatesEnLaLinea(filas, torneo) {
     for (const puesto of lineas) {
       const a = lista[puesto - 1];
       const b = lista[puesto];
-      if (a && b && iguales(a, b)) avisos.push({ grupo, equipos: [a.nombre, b.nombre], puesto });
+      if (a && b && a.empateCon && (a.empateCon === b.id || b.empateCon === a.id)) avisos.push({ grupo, equipos: [a.nombre, b.nombre], ids: [a.id, b.id], puesto });
     }
   }
   return avisos;
@@ -310,13 +331,13 @@ export async function anotadores(db, torneoIds, limite = 10) {
     GROUP BY j.id ORDER BY total DESC, j.nombre LIMIT ?`, ...torneoIds, limite);
 }
 
-// Amarilla = 1 punto, roja = 3. Menos es mejor.
+// Puntaje disciplinario (desempate de los Arts. 25 y 33): amarilla o técnica = 1, roja o descalificante = 3. Menos es mejor.
 export async function fairPlay(db, torneoId) {
   const filas = await todos(db, `SELECT eq.id, eq.nombre, eq.color,
-      SUM(CASE WHEN ev.tipo = 'amarilla' THEN 1 ELSE 0 END) AS amarillas,
-      SUM(CASE WHEN ev.tipo = 'roja' THEN 1 ELSE 0 END) AS rojas
+      SUM(CASE WHEN ev.tipo IN ('amarilla','tecnica') THEN 1 ELSE 0 END) AS amarillas,
+      SUM(CASE WHEN ev.tipo IN ('roja','descalificante') THEN 1 ELSE 0 END) AS rojas
     FROM equipos eq
-    LEFT JOIN eventos ev ON ev.equipo_id = eq.id AND ev.anulado = 0 AND ev.tipo IN ('amarilla','roja')
+    LEFT JOIN eventos ev ON ev.equipo_id = eq.id AND ev.anulado = 0 AND ev.tipo IN ('amarilla','roja','tecnica','descalificante')
     WHERE eq.torneo_id = ? AND eq.exhibicion = 0
     GROUP BY eq.id`, torneoId);
   return filas
@@ -324,38 +345,68 @@ export async function fairPlay(db, torneoId) {
     .sort((a, b) => a.puntos - b.puntos || a.nombre.localeCompare(b.nombre, 'es'));
 }
 
-// Jugadores que no pueden jugar el próximo partido de su equipo:
-// roja en su último partido jugado, o completó N amarillas acumuladas en ese partido.
-export async function suspendidos(db, torneo) {
-  const tarjetas = await todos(db, `SELECT ev.jugador_id, ev.tipo, ev.partido_id, j.nombre, eq.id AS equipo_id, eq.nombre AS equipo
-    FROM eventos ev
-    JOIN partidos p ON p.id = ev.partido_id
-    JOIN jugadores j ON j.id = ev.jugador_id
-    JOIN equipos eq ON eq.id = j.equipo_id
-    WHERE ev.anulado = 0 AND ev.tipo IN ('amarilla','roja') AND p.torneo_id = ? AND p.estado = 'finalizado'
-    ORDER BY p.fecha, p.id, ev.id`, torneo.id);
-  if (!tarjetas.length) return [];
-  const jugados = await todos(db, `SELECT id, local_id, visita_id FROM partidos WHERE torneo_id = ? AND estado = 'finalizado' ORDER BY fecha, id`, torneo.id);
-  const ultimoDe = new Map();
-  for (const pa of jugados) {
-    ultimoDe.set(pa.local_id, pa.id);
-    ultimoDe.set(pa.visita_id, pa.id);
-  }
+// ---------- Sanciones (Arts. 26 y 36) ----------
+// Expulsión = roja, dos amarillas en el mismo partido o falta descalificante.
+// Al terminar el partido queda una suspensión preventiva del siguiente encuentro, que el Comité confirma o levanta.
+
+export async function generarSanciones(db, partidoId) {
+  const p = await uno(db, 'SELECT id, torneo_id FROM partidos WHERE id = ?', partidoId);
+  if (!p) return 0;
+  const tarjetas = await todos(db, `SELECT ev.jugador_id, ev.equipo_id, ev.tipo, ev.minuto, ev.detalle FROM eventos ev
+    WHERE ev.partido_id = ? AND ev.anulado = 0 AND ev.jugador_id IS NOT NULL AND ev.tipo IN ('amarilla','roja','descalificante')
+    ORDER BY ev.id`, partidoId);
   const porJugador = new Map();
   for (const t of tarjetas) {
-    if (!porJugador.has(t.jugador_id)) porJugador.set(t.jugador_id, { ...t, amarillas: 0, motivo: null });
+    if (!porJugador.has(t.jugador_id)) porJugador.set(t.jugador_id, { equipo: t.equipo_id, amarillas: 0, motivo: null, minuto: null });
     const j = porJugador.get(t.jugador_id);
-    const enUltimo = ultimoDe.get(t.equipo_id) === t.partido_id;
     if (t.tipo === 'amarilla') {
       j.amarillas++;
-      if (enUltimo && torneo.amarillas_suspension > 0 && j.amarillas % torneo.amarillas_suspension === 0) {
-        j.motivo = `${torneo.amarillas_suspension} amarillas acumuladas`;
-      }
-    } else if (enUltimo) {
-      j.motivo = 'Tarjeta roja';
+      if (j.amarillas === 2 && !j.motivo) { j.motivo = 'Dos amarillas en el partido (Art. 26)'; j.minuto = t.minuto; }
+    } else if (!j.motivo || t.tipo === 'roja' || t.tipo === 'descalificante') {
+      j.motivo = t.tipo === 'roja' ? 'Tarjeta roja (Arts. 26 y 36)' : 'Falta descalificante (Arts. 32 y 36)';
+      j.minuto = t.minuto;
     }
   }
-  return [...porJugador.values()].filter((j) => j.motivo);
+  const ahora = new Date().toISOString();
+  const sentencias = [db.prepare(`DELETE FROM sanciones WHERE partido_id = ? AND estado = 'preventiva'`).bind(partidoId)];
+  let n = 0;
+  for (const [jugador, j] of porJugador) {
+    if (!j.motivo) continue;
+    n++;
+    sentencias.push(db.prepare(`INSERT INTO sanciones (torneo_id, equipo_id, jugador_id, partido_id, motivo, minuto, estado, partidos, creado)
+      VALUES (?, ?, ?, ?, ?, ?, 'preventiva', 1, ?) ON CONFLICT (partido_id, jugador_id) DO NOTHING`)
+      .bind(p.torneo_id, j.equipo, jugador, partidoId, j.motivo, j.minuto, ahora));
+  }
+  await db.batch(sentencias);
+  return n;
+}
+
+// Sanciones que siguen vigentes: aún no se cumplieron los partidos de suspensión.
+// Devuelve [{ id, jugador_id, nombre, equipo, motivo, estado, restantes, ... }]
+export async function sancionesVigentes(db, { torneoId = null, equipoIds = null, excepto = null } = {}) {
+  const filtro = torneoId ? 's.torneo_id = ?' : equipoIds ? `s.equipo_id IN (${equipoIds.map(() => '?').join(',')})` : '1 = 1';
+  const params = torneoId ? [torneoId] : equipoIds || [];
+  const sanciones = await todos(db, `SELECT s.*, j.nombre, j.alumno_id, eq.nombre AS equipo, po.dia AS dia_origen, po.fecha AS fecha_origen
+    FROM sanciones s JOIN jugadores j ON j.id = s.jugador_id JOIN equipos eq ON eq.id = s.equipo_id JOIN partidos po ON po.id = s.partido_id
+    WHERE s.estado IN ('preventiva','confirmada') AND ${filtro} ORDER BY s.id`, ...params);
+  if (!sanciones.length) return [];
+  const equipos = [...new Set(sanciones.map((s) => s.equipo_id))];
+  const jugados = await todos(db, `SELECT id, local_id, visita_id, dia, fecha FROM partidos WHERE estado = 'finalizado'
+    AND (local_id IN (${equipos.map(() => '?').join(',')}) OR visita_id IN (${equipos.map(() => '?').join(',')}))`, ...equipos, ...equipos);
+  const despues = (s, pa) => pa.id !== s.partido_id && pa.id !== excepto && (pa.local_id === s.equipo_id || pa.visita_id === s.equipo_id) &&
+    ((pa.dia ?? 0) > (s.dia_origen ?? 0) || ((pa.dia ?? 0) === (s.dia_origen ?? 0) && pa.id > s.partido_id));
+  return sanciones
+    .map((s) => ({ ...s, restantes: s.partidos - jugados.filter((pa) => despues(s, pa)).length }))
+    .filter((s) => s.restantes > 0);
+}
+
+// Lista pública de suspendidos de un torneo.
+export async function suspendidos(db, torneo) {
+  return (await sancionesVigentes(db, { torneoId: torneo.id })).map((s) => ({
+    jugador_id: s.jugador_id, nombre: s.nombre, equipo: s.equipo, equipo_id: s.equipo_id,
+    motivo: s.motivo.replace(/ \(.*\)$/, '') + (s.estado === 'preventiva' ? ' · preventiva' : ''),
+    roja: true,
+  }));
 }
 
 // ---------- Marcador ----------

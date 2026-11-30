@@ -5,6 +5,7 @@ import { asegurarEsquema } from './db.js';
 import { usuarioActual, iniciar, volverDeGoogle, salir } from './auth.js';
 import { rutaPublica, apiPublica, noEncontrado } from './sitio.js';
 import { rutaPanel, paginaArbitro } from './panel.js';
+import { rutaVocalia } from './vocalia.js';
 import { accionArbitro } from './arbitro.js';
 import { apiAvisos } from './avisos.js';
 import { error, redirigir, html, json } from './util.js';
@@ -68,7 +69,7 @@ async function manejar(request, env, ctx) {
   }
 
   // Rutas sin barra final: /fixture → /fixture/
-  if (/^\/(fixture|posiciones|equipos|calendario|vivo|tv|entrar|panel)$/.test(ruta)) return redirigir(ruta + '/' + url.search, 301);
+  if (/^\/(fixture|posiciones|equipos|calendario|vivo|tv|entrar|panel|reglamento)$/.test(ruta)) return redirigir(ruta + '/' + url.search, 301);
 
   await asegurarEsquema(env.DB);
 
@@ -83,7 +84,7 @@ async function manejar(request, env, ctx) {
   // API del árbitro
   let m = ruta.match(/^\/api\/arbitro\/(\d+)$/);
   if (m) {
-    if (request.method !== 'POST') return error('Método no permitido.', 405);
+    if (request.method !== 'POST' && request.method !== 'GET') return error('Método no permitido.', 405);
     const yo = await usuarioActual(request, env);
     if (!yo) return error('Tu sesión terminó. Vuelve a entrar.', 401);
     return accionArbitro(request, env, ctx, yo, Number(m[1]));
@@ -99,10 +100,12 @@ async function manejar(request, env, ctx) {
 
   // Panel de encargados y panel del árbitro
   m = ruta.match(/^\/arbitro\/(\d+)\/$/);
-  if (ruta.startsWith('/panel/') || m) {
+  const mesa = ruta.match(/^\/arbitro\/(\d+)\/(verificar|cierre|hoja)\/$/);
+  if (ruta.startsWith('/panel/') || m || mesa) {
     const yo = await usuarioActual(request, env);
     if (!yo) return redirigir('/entrar/?siguiente=' + encodeURIComponent(ruta));
-    const r = m ? await paginaArbitro(env, yo, Number(m[1])) : await rutaPanel(request, env, url, yo);
+    const r = mesa ? await rutaVocalia(request, env, url, yo, Number(mesa[1]), mesa[2])
+      : m ? await paginaArbitro(env, yo, Number(m[1])) : await rutaPanel(request, env, url, yo);
     // Envíos rápidos desde el celular (sin recargar): la redirección con el aviso se convierte en JSON.
     if (r && request.headers.get('X-Rapido') === '1' && r.status === 303) {
       const destino = new URL(r.headers.get('Location'), url);

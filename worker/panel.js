@@ -1,14 +1,15 @@
 // Rutas del panel de encargados (formularios con POST que vuelven a la misma página).
 import { uno, todos, ejecutar, anotar, enTandas, ajuste, guardarAjuste } from './db.js';
 import { html, json, redirigir, error, textoCorto, slug, siglaDe, siglaUnica, entero, fechaValida, colorValido, COLORES, hoyEcuador, sumarDias, ahoraISO, nombreOrdenado, claveTexto } from './util.js';
-import { DISCIPLINAS, FASES, ESTADOS, RAMAS, partidosEnJuego, partidosDeArbitro, posiciones, rondasTodosContraTodos, nombreCompetencia, empatesEnLaLinea, completarCruces, ganadorFinal, disciplina } from './datos.js';
+import { DISCIPLINAS, FASES, ESTADOS, RAMAS, partidosEnJuego, partidosDeArbitro, posiciones, rondasTodosContraTodos, nombreCompetencia, empatesEnLaLinea, completarCruces, ganadorFinal, disciplina, generarSanciones } from './datos.js';
+import { rutaComite, rutaAsignar } from './comite.js';
 import { ROLES, administradores, dominio } from './auth.js';
 import { vistaInicio, vistaTorneos, vistaTorneo, vistaEquipo, vistaPartidos, vistaPartido, vistaUsuarios, vistaHistorial, vistaArbitro, vistaDias, vistaDia, vistaImportar, vistaArbitrar, vistaMas } from './vistas/panel.js';
 import { importarCampeonato, importarAlumnos, aplicarFechas, enlazarCursos } from './importar.js';
 import { datosArbitro, puedeArbitrar } from './arbitro.js';
 import { cargarEjemplo } from './ejemplo.js';
 
-const SELECT_PARTIDO = `SELECT p.*, t.nombre AS torneo_nombre, t.disciplina, t.puntos_empatar,
+const SELECT_PARTIDO = `SELECT p.*, t.nombre AS torneo_nombre, t.disciplina, t.nivel, t.puntos_empatar,
   l.nombre AS local_nombre, v.nombre AS visita_nombre
   FROM partidos p JOIN torneos t ON t.id = p.torneo_id
   LEFT JOIN equipos l ON l.id = p.local_id LEFT JOIN equipos v ON v.id = p.visita_id`;
@@ -58,7 +59,8 @@ async function datosPartidoForm(db) {
   const equipos = await todos(db, 'SELECT id, torneo_id, nombre FROM equipos ORDER BY nombre');
   const equiposPorTorneo = {};
   for (const q of equipos) (equiposPorTorneo[q.torneo_id] ||= []).push({ id: q.id, nombre: q.nombre });
-  const arbitros = await todos(db, `SELECT email, nombre, rol FROM usuarios WHERE estado = 'aprobado' AND rol IN ('arbitro','editor','admin') ORDER BY rol = 'arbitro' DESC, nombre`);
+  const arbitros = await todos(db, `SELECT email, nombre, rol FROM usuarios WHERE estado = 'aprobado' AND rol IN ('arbitro','vocal','editor','comite','admin')
+    ORDER BY rol = 'arbitro' DESC, rol = 'vocal' DESC, nombre`);
   return { torneos, equiposPorTorneo, arbitros };
 }
 
@@ -79,12 +81,14 @@ async function leerFormularioPartido(db, f) {
   const fase = Object.hasOwn(FASES, f.get('fase')) ? f.get('fase') : 'grupos';
   let arbitro = String(f.get('arbitro') || '').toLowerCase().trim() || null;
   if (arbitro && !(await uno(db, `SELECT id FROM usuarios WHERE email = ? AND estado = 'aprobado'`, arbitro))) arbitro = null;
+  let vocal = String(f.get('vocal') || '').toLowerCase().trim() || null;
+  if (vocal && !(await uno(db, `SELECT id FROM usuarios WHERE email = ? AND estado = 'aprobado'`, vocal))) vocal = null;
   const dia = entero(f.get('dia'), 1, 999);
   const hora = /^\d{2}:\d{2}$/.test(f.get('hora') || '') ? f.get('hora') : null;
   if (dia) await ejecutar(db, 'INSERT INTO dias_juego (numero) VALUES (?) ON CONFLICT (numero) DO NOTHING', dia);
   return {
     datos: {
-      torneo: torneo.id, local, visita, fase, arbitro, dia, hora,
+      torneo: torneo.id, local, visita, fase, arbitro, vocal, dia, hora,
       fecha: dia ? null : fecha && hora && fecha.length === 10 ? `${fecha}T${hora}` : fecha,
       lugar: textoCorto(f.get('lugar'), 60), jornada: entero(f.get('jornada'), 1, 99),
     },
@@ -110,7 +114,8 @@ export async function rutaPanel(request, env, url, yo) {
 
   // ----- Inicio -----
   if (ruta === '/panel/') {
-    const mios = await todos(db, `${SELECT_PARTIDO} WHERE p.arbitro_email = ? AND p.estado != 'finalizado' ORDER BY p.fecha IS NULL, p.fecha LIMIT 30`, yo.email);
+    const mios = await todos(db, `${SELECT_PARTIDO} WHERE (p.arbitro_email = ?1 OR p.vocal_email = ?1)
+      AND (p.estado != 'finalizado' OR (p.vocal_email = ?1 AND p.hoja_estado = 'abierta')) ORDER BY p.dia IS NULL, p.dia, p.fecha IS NULL, p.fecha, p.hora LIMIT 40`, yo.email);
     if (!yo.editor) return html(vistaInicio({ yo, mios }));
     const hoy = hoyEcuador();
     const [enJuego, deHoy, sinArbitro, hayTorneos, pendientes] = await Promise.all([
@@ -136,9 +141,9 @@ export async function rutaPanel(request, env, url, yo) {
   if (ruta === '/panel/arbitrar/') {
     const hoy = hoyEcuador();
     const [enJuego, deHoy] = await Promise.all([
-      todos(db, `${SELECT_PARTIDO} WHERE p.estado IN ('en_vivo','entretiempo') ${yo.editor ? '' : 'AND p.arbitro_email = ?'} ORDER BY p.fecha`, ...(yo.editor ? [] : [yo.email])),
-      todos(db, `${SELECT_PARTIDO} WHERE substr(p.fecha, 1, 10) = ? AND p.estado = 'programado' AND p.local_id IS NOT NULL AND p.visita_id IS NOT NULL
-        ${yo.editor ? '' : 'AND p.arbitro_email = ?'} ORDER BY p.fecha, p.lugar`, hoy, ...(yo.editor ? [] : [yo.email])),
+      todos(db, `${SELECT_PARTIDO} WHERE p.estado IN ('en_vivo','entretiempo') ${yo.editor ? '' : 'AND (p.arbitro_email = ?1 OR p.vocal_email = ?1)'} ORDER BY p.fecha`, ...(yo.editor ? [] : [yo.email])),
+      todos(db, `${SELECT_PARTIDO} WHERE substr(p.fecha, 1, 10) = ?1 AND p.estado = 'programado' AND p.local_id IS NOT NULL AND p.visita_id IS NOT NULL
+        ${yo.editor ? '' : 'AND (p.arbitro_email = ?2 OR p.vocal_email = ?2)'} ORDER BY p.fecha, p.lugar`, hoy, ...(yo.editor ? [] : [yo.email])),
     ]);
     return html(vistaArbitrar({ yo, enJuego, deHoy }));
   }
@@ -153,8 +158,14 @@ export async function rutaPanel(request, env, url, yo) {
     return redirigir('/panel/?ok=' + encodeURIComponent('Datos de ejemplo cargados. Bórralos desde cada torneo cuando ya no los necesites.'), 303);
   }
 
-  // A partir de aquí, solo editores y administradores.
+  // A partir de aquí, solo editores, Comité y administradores.
   if (!yo.editor) return error('Tu rol no permite esta sección.', 403);
+
+  if (ruta === '/panel/asignar/') return rutaAsignar(db, url, yo, f, avisos(url));
+  if (ruta === '/panel/comite/') {
+    if (!yo.comite) return error('Solo para el Comité Organizador.', 403);
+    return rutaComite(db, url, yo, f, avisos(url));
+  }
 
   // ----- Días de juego -----
   if (ruta === '/panel/dias/') {
@@ -248,8 +259,8 @@ export async function rutaPanel(request, env, url, yo) {
       const r = await leerFormularioPartido(db, f);
       if (r.error) return volver(url, r.error, true);
       const d = r.datos;
-      const ins = await ejecutar(db, `INSERT INTO partidos (torneo_id, fase, jornada, dia, hora, fecha, lugar, local_id, visita_id, arbitro_email, actualizado)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, d.torneo, d.fase, d.jornada, d.dia, d.hora, d.fecha, d.lugar, d.local, d.visita, d.arbitro, ahoraISO());
+      const ins = await ejecutar(db, `INSERT INTO partidos (torneo_id, fase, jornada, dia, hora, fecha, lugar, local_id, visita_id, arbitro_email, vocal_email, actualizado)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, d.torneo, d.fase, d.jornada, d.dia, d.hora, d.fecha, d.lugar, d.local, d.visita, d.arbitro, d.vocal, ahoraISO());
       if (d.dia) await aplicarFechas(db);
       await anotar(db, yo.email, `Creó el partido #${ins.meta.last_row_id}`);
       return redirigir(`/panel/partidos/?t=${d.torneo}&ok=` + encodeURIComponent('Partido creado.'), 303);
@@ -297,7 +308,7 @@ async function accionTorneo(db, url, yo, t, accion, f) {
     await ejecutar(db, `UPDATE torneos SET nombre = ?, slug = ?, disciplina = ?, rama = ?, competencia = ?, desempate = ?, nivel = ?, temporada = ?, orden = ?, periodos = ?, minutos_periodo = ?,
       puntos_ganar = ?, puntos_empatar = ?, puntos_perder = ?, clasifican = ?, amarillas_suspension = ?, reglamento = ?, visible = ? WHERE id = ?`,
       nombre, nombre === t.nombre ? t.slug : await slugLibre(db, nombre, t.id), disciplina, rama, nombreCompetencia(disciplina, rama),
-      f.get('desempate') === 'diferencia' ? 'diferencia' : 'ganados', nivel, textoCorto(f.get('temporada'), 20) || '',
+      t.desempate, nivel, textoCorto(f.get('temporada'), 20) || '',
       n('orden', 0, 999, t.orden), n('periodos', 1, 9, t.periodos), n('minutos_periodo', 0, 90, t.minutos_periodo),
       n('puntos_ganar', 0, 10, t.puntos_ganar), n('puntos_empatar', 0, 10, t.puntos_empatar), n('puntos_perder', 0, 10, t.puntos_perder),
       n('clasifican', 0, 16, t.clasifican), n('amarillas_suspension', 0, 10, t.amarillas_suspension),
@@ -307,12 +318,13 @@ async function accionTorneo(db, url, yo, t, accion, f) {
     return volver(url, 'Cambios guardados.');
   }
 
-  if (accion === 'desempate') {
+  if (accion === 'sorteo') {
+    // Sorteo público (Arts. 25 y 33): solo decide entre equipos iguales en todos los criterios.
     const equipos = await todos(db, 'SELECT id FROM equipos WHERE torneo_id = ?', t.id);
-    await db.batch(equipos.map((q) => db.prepare('UPDATE equipos SET desempate = ? WHERE id = ?').bind(entero(f.get(`desempate_${q.id}`), 0, 9, 0), q.id)));
+    await db.batch(equipos.map((q) => db.prepare('UPDATE equipos SET sorteo = ? WHERE id = ?').bind(entero(f.get(`sorteo_${q.id}`), 0, 20, 0), q.id)));
     await completarCruces(db, t.id);
-    await anotar(db, yo.email, `Actualizó el desempate de ${t.nombre}`);
-    return volver(url, 'Desempate guardado.');
+    await anotar(db, yo.email, `Registró el sorteo de ${t.nombre}`);
+    return volver(url, 'Sorteo guardado.');
   }
 
   if (accion === 'agregar_equipos') {
@@ -507,9 +519,9 @@ async function accionPartido(db, url, yo, p, accion, f) {
     // Si se eligen los equipos a mano, el cruce deja de llenarse solo.
     const codL = d.local === p.local_id ? p.codigo_local : d.local ? null : p.codigo_local;
     const codV = d.visita === p.visita_id ? p.codigo_visita : d.visita ? null : p.codigo_visita;
-    await ejecutar(db, `UPDATE partidos SET torneo_id = ?, fase = ?, jornada = ?, dia = ?, hora = ?, fecha = ?, lugar = ?, local_id = ?, visita_id = ?, arbitro_email = ?,
+    await ejecutar(db, `UPDATE partidos SET torneo_id = ?, fase = ?, jornada = ?, dia = ?, hora = ?, fecha = ?, lugar = ?, local_id = ?, visita_id = ?, arbitro_email = ?, vocal_email = ?,
       codigo_local = ?, codigo_visita = ?, actualizado = ? WHERE id = ?`,
-      d.torneo, d.fase, d.jornada, d.dia, d.hora, d.fecha, d.lugar, d.local, d.visita, d.arbitro, codL, codV, ahoraISO(), p.id);
+      d.torneo, d.fase, d.jornada, d.dia, d.hora, d.fecha, d.lugar, d.local, d.visita, d.arbitro, d.vocal, codL, codV, ahoraISO(), p.id);
     if (d.dia) await aplicarFechas(db);
     await anotar(db, yo.email, `Editó el partido #${p.id}`);
     return volver(url, 'Partido guardado.');
@@ -527,6 +539,7 @@ async function accionPartido(db, url, yo, p, accion, f) {
     await ejecutar(db, `UPDATE partidos SET goles_local = ?, goles_visita = ?, marcador = 1, ganador = ?, estado = ?, nota = ?, reloj_inicio = CASE WHEN ? IN ('en_vivo') THEN reloj_inicio ELSE NULL END, actualizado = ? WHERE id = ?`,
       gl, gv, ganador, estado, textoCorto(f.get('nota'), 200), estado, ahoraISO(), p.id);
     await completarCruces(db, p.torneo_id);
+    if (estado === 'finalizado') await generarSanciones(db, p.id);
     await anotar(db, yo.email, `Cambió a mano el resultado del partido #${p.id}`);
     return volver(url, 'Resultado guardado.');
   }

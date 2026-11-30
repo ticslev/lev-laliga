@@ -3,6 +3,7 @@ import { e, fechaCorta, hoyEcuador, ahoraEcuador } from '../util.js';
 import { pagina, escudo, filaPartido, tarjetaPartido, centroMarcador, etiquetaEstado, vacio, nombreLocal, nombreVisita, cuando, soloGanador } from './base.js';
 import { simbolo } from './logo.js';
 import { disciplina, DISCIPLINAS, FASES, EN_JUEGO, segundosReloj, porGrupo } from '../datos.js';
+import { textoOrden, CAPITULOS, EN_CANCHA, CATEGORIAS } from '../reglamento.js';
 
 const ICONO_BALON = '<svg class="ic" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7l4 3-1.5 4.5h-5L8 10z" fill="currentColor"/></svg>';
 
@@ -58,13 +59,13 @@ function marcadorGrande(p, { enlace = true } = {}) {
 function tablaPosiciones(filas, torneo, { resumida = false } = {}) {
   if (!filas.length) return vacio('Todavía no hay equipos en este torneo.');
   const d = disciplina(torneo);
-  const conGoles = torneo.desempate === 'diferencia' || filas.some((f) => f.gf || f.gc);
+  const conGoles = true; // el reglamento desempata por diferencia
   const forma = (f) => f.forma.map((x) => `<span class="forma forma-${x}" title="${x === 'G' ? 'Ganó' : x === 'E' ? 'Empató' : 'Perdió'}">${x}</span>`).join('');
   const una = (lista, grupo) => `${grupo ? `<h3 class="grupo-titulo">Grupo ${e(grupo)}</h3>` : ''}<div class="tabla-caja"><table class="tabla">
 <thead><tr><th scope="col">#</th><th scope="col" class="izq">Equipo</th><th scope="col"><abbr title="Partidos jugados">PJ</abbr></th><th scope="col"><abbr title="Ganados">G</abbr></th>${resumida ? '' : `${d.empates ? '<th scope="col" class="opc"><abbr title="Empatados">E</abbr></th>' : ''}<th scope="col" class="opc"><abbr title="Perdidos">P</abbr></th>`}${!resumida && conGoles ? `<th scope="col" class="opc"><abbr title="A favor">${d.unidad === 'goles' ? 'GF' : 'PF'}</abbr></th><th scope="col" class="opc"><abbr title="En contra">${d.unidad === 'goles' ? 'GC' : 'PC'}</abbr></th><th scope="col" class="opc"><abbr title="Diferencia">DIF</abbr></th>` : ''}${resumida ? '' : '<th scope="col" class="opc2">Últimos 5</th>'}<th scope="col"><abbr title="Puntos">PTS</abbr></th></tr></thead>
 <tbody>${(resumida ? lista.slice(0, 5) : lista).map((f) => `<tr${f.pos <= torneo.clasifican ? ' class="clasifica"' : ''}>
 <td class="pos">${f.pos}</td>
-<td class="izq"><a class="equipo-celda" href="/equipos/${f.id}/">${escudo(f.nombre, f.sigla, f.color, 'xs')}${e(f.nombre)}</a>${f.desempate ? ' <abbr class="marca-desempate" title="Ganó el partido de desempate">D</abbr>' : ''}</td>
+<td class="izq"><a class="equipo-celda" href="/equipos/${f.id}/">${escudo(f.nombre, f.sigla, f.color, 'xs')}${e(f.nombre)}</a>${f.sorteo ? ' <abbr class="marca-desempate" title="Puesto definido por sorteo público">S</abbr>' : ''}</td>
 <td>${f.pj}</td><td>${f.g}</td>${resumida ? '' : `${d.empates ? `<td class="opc">${f.e}</td>` : ''}<td class="opc">${f.p}</td>`}${!resumida && conGoles ? `<td class="opc">${f.gf}</td><td class="opc">${f.gc}</td><td class="opc">${f.dg > 0 ? '+' : ''}${f.dg}</td>` : ''}${resumida ? '' : `<td class="opc2"><span class="formas">${forma(f)}</span></td>`}
 <td class="pts">${f.pts}</td></tr>`).join('')}</tbody></table></div>`;
   return porGrupo(filas).map(({ grupo, filas: lista }) => una(lista, grupo)).join('');
@@ -197,14 +198,14 @@ export function vistaPosiciones({ torneos, torneo, tabla, anotadoresLista, fair,
 <div class="cabeza-pagina"><div><p class="sobretitulo">${e(competenciaDe(torneo))} · ${e(torneo.nivel || torneo.nombre)}</p><h1 class="titulo-pagina">POSICIONES</h1></div></div>
 ${selectorTorneos(torneos, torneo, '/posiciones/')}
 <div class="panel-claro">${tablaPosiciones(tabla, torneo)}
-<p class="leyenda"><span class="marca-clasifica" aria-hidden="true"></span>Clasifican a la fase final · Orden: ${torneo.desempate === 'diferencia' ? `puntos, diferencia, ${e(d.unidad)} a favor, fair play` : 'puntos, partidos ganados y partido de desempate'}${torneo.puntos_ganar ? ` · Ganar ${torneo.puntos_ganar}, ${d.empates ? `empatar ${torneo.puntos_empatar}, ` : ''}perder ${torneo.puntos_perder}` : ''}</p>
+<p class="leyenda"><span class="marca-clasifica" aria-hidden="true"></span>Clasifican a la fase final · Orden: ${e(textoOrden(torneo.disciplina))}${torneo.puntos_ganar ? ` · Ganar ${torneo.puntos_ganar}, ${d.empates ? `empatar ${torneo.puntos_empatar}, ` : ''}perder ${torneo.puntos_perder}` : ''}</p>
 ${posFinales.length ? `<div class="finales-tabla"><h3 class="grupo-titulo">Fase final</h3>${posFinales.map((p) => filaPartido(p)).join('')}</div>` : ''}</div>
 <div class="grilla-2 seccion">
 ${d.anotadores ? `<section class="panel-oscuro" id="anotadores"><h2 class="titulo-panel">${e(d.anotadores.toUpperCase())}</h2><p class="nota">Se actualiza con cada anotación que registra el árbitro.</p>${listaAnotadores(anotadoresLista, d.unidad)}</section>` : ''}
-${d.tarjetas ? `<section class="panel-oscuro"><h2 class="titulo-panel">FAIR PLAY</h2><p class="nota">Amarilla = 1 punto, roja = 3. Gana el equipo con menos.</p>
-<div class="tabla-caja"><table class="tabla tabla-oscura"><thead><tr><th scope="col" class="izq">Equipo</th><th scope="col"><abbr title="Amarillas">AM</abbr></th><th scope="col"><abbr title="Rojas">RO</abbr></th><th scope="col">PTS</th></tr></thead>
+${d.tarjetas || d.faltas ? `<section class="panel-oscuro"><h2 class="titulo-panel">FAIR PLAY</h2><p class="nota">${d.faltas ? 'Técnica = 1 punto, descalificante = 3' : 'Amarilla = 1 punto, roja = 3'}. Menos es mejor; desempata la tabla.</p>
+<div class="tabla-caja"><table class="tabla tabla-oscura"><thead><tr><th scope="col" class="izq">Equipo</th><th scope="col"><abbr title="${d.faltas ? 'Técnicas' : 'Amarillas'}">${d.faltas ? 'TEC' : 'AM'}</abbr></th><th scope="col"><abbr title="${d.faltas ? 'Descalificantes' : 'Rojas'}">${d.faltas ? 'DES' : 'RO'}</abbr></th><th scope="col">PTS</th></tr></thead>
 <tbody>${fair.map((f) => `<tr><td class="izq">${e(f.nombre)}</td><td>${f.amarillas}</td><td>${f.rojas}</td><td class="pts">${f.puntos}</td></tr>`).join('')}</tbody></table></div>
-<div class="suspendidos"><h3>Suspendidos para la próxima fecha</h3>${susp.length ? susp.map((s) => `<p><span class="tarjeta-mini ${s.motivo === 'Tarjeta roja' ? 'roja' : 'amarilla'}" aria-hidden="true"></span><b>${e(s.nombre)}</b> <span>${e(s.equipo)} · ${e(s.motivo)}</span></p>`).join('') : '<p class="nota">Nadie está suspendido.</p>'}</div>
+<div class="suspendidos"><h3>No juegan el próximo partido</h3>${susp.length ? susp.map((s) => `<p><span class="tarjeta-mini roja" aria-hidden="true"></span><b>${e(s.nombre)}</b> <span>${e(s.equipo)} · ${e(s.motivo)}</span></p>`).join('') : '<p class="nota">Nadie está suspendido.</p>'}</div>
 </section>` : ''}
 </div>
 ${torneo.reglamento ? `<section class="panel-oscuro seccion"><h2 class="titulo-panel">REGLAMENTO</h2><div class="texto-largo">${e(torneo.reglamento).replace(/\n/g, '<br>')}</div></section>` : ''}
@@ -368,3 +369,33 @@ export function vista404() {
 }
 
 export { ICONO_BALON, centroMarcador };
+
+// ---------- Reglamento (2026-2027) ----------
+
+export function vistaReglamento() {
+  const cats = ['preescolar', 'elemental', 'media', 'superior', 'bachillerato'];
+  const ficha = (cat) => `<div class="rg-ficha" data-cat="${cat}"${cat === 'superior' ? '' : ' hidden'}>
+${[['futbol', 'Fútbol', 'Art. 20'], ['basquet', 'Básquet', 'Art. 28']].map(([d, nombre, art]) => {
+    const r = EN_CANCHA[d][cat];
+    return `<div class="rg-dato"><b>${nombre}</b><span>${r.cancha} en cancha · mínimo ${r.minimo}</span><span>${r.periodos} tiempos de ${r.minutos} min · descanso 3</span><span>Balón ${e(r.balon)}</span><small>${art}</small></div>`;
+  }).join('')}</div>`;
+  let n = 0;
+  const cuerpo = `<div class="contenedor seccion reglamento">
+<div class="cabeza-pagina"><div><p class="sobretitulo">Fútbol y básquet intercursos · 2026-2027</p><h1 class="titulo-pagina">REGLAMENTO</h1></div>
+<a class="boton boton-oro boton-chico" href="/_app/reglamento-2026-2027.pdf" download>Descargar PDF</a></div>
+<p class="rg-lema">“Amor y Firmeza” · 44 artículos y la hoja oficial de vocalía (Anexo 1).</p>
+<section class="panel-oscuro rg-cancha">
+<h2 class="titulo-panel">EN LA CANCHA</h2>
+<div class="rg-niveles" role="group" aria-label="Nivel">${cats.map((c) => `<button type="button" data-nivel="${c}"${c === 'superior' ? ' aria-pressed="true"' : ' aria-pressed="false"'}>${e(CATEGORIAS[c])}</button>`).join('')}</div>
+${cats.map(ficha).join('')}
+<p class="nota">Este año el básquet se juega desde 8vo de básica; de 2do a 7mo solo fútbol.</p>
+</section>
+<label class="rg-buscar"><span class="sr">Buscar en el reglamento</span><input type="search" id="rg-buscar" placeholder="Buscar: tarjeta, penales, barras, vocal…" autocomplete="off"></label>
+<p class="nota" id="rg-sin" hidden>No hay artículos con esa palabra.</p>
+${CAPITULOS.map(([titulo, articulos], i) => `<details class="rg-cap"${i === 2 ? ' open' : ''}>
+<summary><b>${i + 1}</b><span>${e(titulo)}</span><small>Arts. ${articulos[0][0]}–${articulos[articulos.length - 1][0]}</small></summary>
+${articulos.map(([num, nombre, texto, app]) => { n++; return `<article class="rg-art" id="art-${num}"><h3>Artículo ${num}. ${e(nombre)}</h3><p>${e(texto)}</p>${app ? `<p class="rg-app">En el sitio: ${e(app)}</p>` : ''}</article>`; }).join('')}
+</details>`).join('')}
+</div>`;
+  return pagina({ titulo: 'Reglamento', actual: 'reglamento', cuerpo, scripts: ['/_app/reglamento.js'], descripcion: 'Reglamento institucional de fútbol y básquet intercursos 2026-2027 de la Unidad Educativa Lev Vygotsky.' });
+}

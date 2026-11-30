@@ -11,6 +11,7 @@ const NAV = [
   ['fixture', '/fixture/', 'Fixture'],
   ['posiciones', '/posiciones/', 'Posiciones'],
   ['equipos', '/equipos/', 'Equipos'],
+  ['reglamento', '/reglamento/', 'Reglamento'],
 ];
 
 
@@ -47,7 +48,7 @@ ${cuerpo}
 </main>
 ${sinCabecera ? '' : `<footer class="pie contenedor">
 <span>Unidad Educativa Lev Vygotsky · Campeonato interno</span>
-<span class="pie-enlaces"><a href="/tv/">Modo TV</a><a href="/panel/">Encargados</a><a href="https://lev.edu.ec">lev.edu.ec</a></span>
+<span class="pie-enlaces"><a href="/reglamento/">Reglamento</a><a href="/tv/">Modo TV</a><a href="/panel/">Encargados</a><a href="https://lev.edu.ec">lev.edu.ec</a></span>
 </footer>
 <nav class="pestanas" aria-label="Secciones">
 <a href="/"${actual === 'inicio' ? ' aria-current="page"' : ''}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Hoy${enVivo ? '<span class="pestana-vivo" aria-label="hay partidos en vivo"></span>' : ''}</a>

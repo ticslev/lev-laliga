@@ -3,12 +3,11 @@
 import { uno, todos, ejecutar, enTandas, anotar } from './db.js';
 import { slug, siglaUnica, claveTexto, nombreCorto, titulo, COLORES, ahoraISO } from './util.js';
 import { DISCIPLINAS, nombreCompetencia, completarCruces } from './datos.js';
+import { enCancha } from './reglamento.js';
 
 const ORDEN_COMPETENCIAS = ['futbol|masculino', 'futbol|femenino', 'basquet|masculino', 'basquet|femenino'];
 const PALETA = ['turquesa', 'morado', 'naranja', 'azul', 'rojo', 'verde', 'rosa', 'celeste', 'dorado', 'negro'];
 
-// Duración pensada para turnos de 30 minutos; se cambia en cada torneo.
-const TIEMPOS = { futbol: [2, 12], futsal: [2, 12], basquet: [4, 6], voley: [3, 0], otro: [1, 0] };
 const PUNTOS = { futbol: [3, 1, 0], futsal: [3, 1, 0], basquet: [2, 0, 1], voley: [2, 0, 1], otro: [3, 1, 0] };
 
 function disciplinaDe(texto) {
@@ -157,6 +156,10 @@ export async function importarCampeonato(db, filas, { reemplazar = false, tempor
   if (hay.n) {
     await db.batch([
       db.prepare('DELETE FROM eventos'),
+      db.prepare('DELETE FROM sanciones'),
+      db.prepare('DELETE FROM nominas'),
+      db.prepare('DELETE FROM firmas'),
+      db.prepare('DELETE FROM reclamos'),
       db.prepare('DELETE FROM partidos'),
       db.prepare('DELETE FROM jugadores'),
       db.prepare('DELETE FROM equipos'),
@@ -196,11 +199,11 @@ export async function importarCampeonato(db, filas, { reemplazar = false, tempor
     let n = 1;
     while (usados.has(s)) s = `${slug(nombre)}-${++n}`;
     usados.add(s);
-    const [periodos, minutos] = TIEMPOS[t.disciplina];
+    const { periodos, minutos } = enCancha({ disciplina: t.disciplina, nivel: t.nivel });
     const [ganar, empatar, perder] = PUNTOS[t.disciplina];
     const r = await ejecutar(db, `INSERT INTO torneos (slug, nombre, disciplina, nivel, temporada, competencia, rama, periodos, minutos_periodo,
         puntos_ganar, puntos_empatar, puntos_perder, clasifican, amarillas_suspension, desempate, orden, visible, creado)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 2, 3, 'ganados', ?, 1, ?)`,
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 2, 0, 'reglamento', ?, 1, ?)`,
       s, nombre, t.disciplina, t.nivel, temporada, competencia, t.rama, periodos, minutos, ganar, empatar, perder, ++orden, ahora);
     t.id = r.meta.last_row_id;
   }

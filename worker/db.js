@@ -119,6 +119,54 @@ const ESQUEMA = [
     clave TEXT PRIMARY KEY,
     valor TEXT
   )`,
+  // Reglamento 2026-2027: suspensiones preventivas (Arts. 26 y 36) que el Comité confirma o levanta.
+  `CREATE TABLE IF NOT EXISTS sanciones (
+    id INTEGER PRIMARY KEY,
+    torneo_id INTEGER NOT NULL,
+    equipo_id INTEGER NOT NULL,
+    jugador_id INTEGER NOT NULL,
+    partido_id INTEGER NOT NULL,
+    motivo TEXT NOT NULL,
+    minuto INTEGER,
+    estado TEXT NOT NULL DEFAULT 'preventiva',
+    partidos INTEGER NOT NULL DEFAULT 1,
+    nota TEXT,
+    resuelto_por TEXT,
+    resuelto TEXT,
+    creado TEXT NOT NULL,
+    UNIQUE (partido_id, jugador_id)
+  )`,
+  // Nómina verificada por el vocal para un partido (hasta 10 por equipo, con camiseta).
+  `CREATE TABLE IF NOT EXISTS nominas (
+    partido_id INTEGER NOT NULL,
+    equipo_id INTEGER NOT NULL,
+    jugador_id INTEGER NOT NULL,
+    camiseta INTEGER,
+    PRIMARY KEY (partido_id, jugador_id)
+  )`,
+  // Firmas de la hoja de vocalía: trazo (atributo "d" de un SVG) o constancia de que no firmó.
+  `CREATE TABLE IF NOT EXISTS firmas (
+    partido_id INTEGER NOT NULL,
+    rol TEXT NOT NULL,
+    nombre TEXT,
+    trazo TEXT,
+    estado TEXT NOT NULL,
+    fecha TEXT NOT NULL,
+    PRIMARY KEY (partido_id, rol)
+  )`,
+  // Reclamos de los tutores (Art. 38) y resoluciones del Comité.
+  `CREATE TABLE IF NOT EXISTS reclamos (
+    id INTEGER PRIMARY KEY,
+    partido_id INTEGER NOT NULL,
+    equipo_id INTEGER,
+    presentado_por TEXT,
+    motivo TEXT NOT NULL,
+    estado TEXT NOT NULL DEFAULT 'pendiente',
+    resolucion TEXT,
+    resuelto_por TEXT,
+    creado TEXT NOT NULL,
+    resuelto TEXT
+  )`,
   `CREATE TABLE IF NOT EXISTS historial (
     id INTEGER PRIMARY KEY,
     usuario TEXT,
@@ -139,6 +187,7 @@ const COLUMNAS = {
     exhibicion: 'INTEGER NOT NULL DEFAULT 0',
     desempate: 'INTEGER NOT NULL DEFAULT 0',
     curso_id: 'INTEGER',
+    sorteo: 'INTEGER NOT NULL DEFAULT 0',
   },
   jugadores: {
     alumno_id: 'INTEGER',
@@ -154,6 +203,28 @@ const COLUMNAS = {
     etiqueta_visita: 'TEXT',
     ganador: 'TEXT',
     marcador: 'INTEGER NOT NULL DEFAULT 1',
+    // Vocalía (reglamento 2026-2027)
+    vocal_email: 'TEXT',
+    verificado: 'INTEGER NOT NULL DEFAULT 0',
+    tutor_local: 'TEXT',
+    tutor_visita: 'TEXT',
+    tutor_local_nombre: 'TEXT',
+    tutor_visita_nombre: 'TEXT',
+    uniforme: 'INTEGER NOT NULL DEFAULT 0',
+    incomparecencia: 'TEXT',
+    hoja_estado: "TEXT NOT NULL DEFAULT 'abierta'",
+    hoja_cerrada: 'TEXT',
+    observaciones: 'TEXT',
+    penales_local: 'INTEGER',
+    penales_visita: 'INTEGER',
+    inicio_real: 'TEXT',
+    fin_real: 'TEXT',
+    motivo_suspension: 'TEXT',
+  },
+  eventos: {
+    decision: 'TEXT',
+    duplicado_de: 'INTEGER',
+    momento: 'INTEGER',
   },
 };
 
@@ -169,7 +240,19 @@ async function migrar(db) {
   await db.batch([
     db.prepare('CREATE INDEX IF NOT EXISTS partidos_dia ON partidos (dia)'),
     db.prepare('CREATE INDEX IF NOT EXISTS jugadores_alumno ON jugadores (alumno_id)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS sanciones_torneo ON sanciones (torneo_id, estado)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS partidos_vocal ON partidos (vocal_email)'),
   ]);
+  // Una sola vez: ajustes del reglamento 2026-2027 en los torneos ya cargados
+  // (básquet a 2 tiempos de 10 min, Art. 28; sin suspensión por amarillas acumuladas, Art. 26).
+  const hecho = await db.prepare("SELECT valor FROM ajustes WHERE clave = 'reglamento_2026'").first();
+  if (!hecho) {
+    await db.batch([
+      db.prepare("UPDATE torneos SET periodos = 2, minutos_periodo = 10 WHERE disciplina = 'basquet' AND periodos = 4"),
+      db.prepare('UPDATE torneos SET amarillas_suspension = 0'),
+      db.prepare("INSERT INTO ajustes (clave, valor) VALUES ('reglamento_2026', '1') ON CONFLICT (clave) DO NOTHING"),
+    ]);
+  }
 }
 
 let listo = null;

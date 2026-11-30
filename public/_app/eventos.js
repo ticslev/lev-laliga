@@ -1,7 +1,8 @@
 // La Liga Lev — cómo se cuenta cada registro del partido (lo usan la página pública y el panel del árbitro).
 (function () {
   'use strict';
-  var PERIODO = { futbol: 'tiempo', futsal: 'tiempo', basquet: 'cuarto', voley: 'set', otro: 'periodo' };
+  var PERIODO = { futbol: 'tiempo', futsal: 'tiempo', basquet: 'tiempo', voley: 'set', otro: 'periodo' };
+  var BARRAS = ['sin novedad', 'advertencia', 'retiro o reubicación', 'suspensión'];
 
   function crear(etiqueta, clase, texto) {
     var el = document.createElement(etiqueta);
@@ -20,6 +21,9 @@
       return svg;
     }
     if (ev.tipo === 'amarilla' || ev.tipo === 'roja') return crear('span', 'ic-tarjeta ic-' + ev.tipo);
+    if (ev.tipo === 'descalificante') return crear('span', 'ic-tarjeta ic-roja');
+    if (ev.tipo === 'falta' || ev.tipo === 'tecnica') return crear('span', 'ic-falta', ev.tipo === 'tecnica' ? 'T' : 'F');
+    if (ev.tipo === 'lesion') return crear('span', 'ic-falta', '+');
     if (ev.tipo === 'cambio') return crear('span', 'ic-cambio', '⇄');
     return crear('span');
   }
@@ -44,7 +48,15 @@
       case 'cambio': return { titulo: 'Cambio en ' + ev.equipo, detalle: [ev.jugador ? 'Entra ' + ev.jugador : '', ev.jugador2 ? 'sale ' + ev.jugador2 : ''].filter(Boolean).join(', ') };
       case 'inicio': return { titulo: n === 1 ? 'Comienza el partido' : 'Comienza el ' + n + '.º ' + periodo, sistema: true };
       case 'entretiempo': return { titulo: 'Fin del ' + n + '.º ' + periodo, sistema: true };
-      case 'fin': return { titulo: ev.detalle === 'penales' ? 'Final del partido (se definió por penales)' : 'Final del partido', sistema: true };
+      case 'falta': return { titulo: 'Falta' + (j ? ' de ' + j : ''), detalle: ev.equipo };
+      case 'tecnica': return { titulo: 'Falta técnica' + (j ? ' a ' + j : ''), detalle: ev.equipo };
+      case 'descalificante': return { titulo: 'Falta descalificante' + (j ? ' a ' + j : ''), detalle: ev.equipo };
+      case 'lesion': return { titulo: 'Lesión' + (j ? ' · ' + j : ''), detalle: [ev.equipo, ev.detalle].filter(Boolean).join(' · ') };
+      case 'conducta': return { titulo: 'Conducta' + (j ? ' · ' + j : ''), detalle: [ev.equipo, ev.detalle].filter(Boolean).join(' · ') };
+      case 'barras': return { titulo: 'Barras: ' + (BARRAS[ev.valor] || ''), detalle: [ev.equipo, ev.detalle].filter(Boolean).join(' · ') };
+      case 'fin':
+        if (ev.detalle === 'incomparecencia') return { titulo: 'Final: ' + (ev.decision || 'incomparecencia'), sistema: true };
+        return { titulo: ev.detalle === 'penales' ? 'Final del partido (se definió por ' + (disciplina === 'basquet' ? 'tiros libres' : 'penales') + ')' : 'Final del partido', sistema: true };
       default: return { titulo: ev.detalle || 'Nota', detalle: ev.equipo };
     }
   }

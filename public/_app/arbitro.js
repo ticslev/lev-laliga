@@ -63,10 +63,22 @@
     return { p: p, eventos: eventos, ahora: Date.now() + desfase };
   }
 
+  var DESHACIBLES = { gol: 1, amarilla: 1, roja: 1, cambio: 1, nota: 1, falta: 1, tecnica: 1, descalificante: 1, lesion: 1, conducta: 1, barras: 1 };
+  var NOMBRES_TIPO = { gol: 'gol', amarilla: 'amarilla', roja: 'roja', cambio: 'cambio', nota: 'nota', falta: 'falta', tecnica: 'técnica', descalificante: 'descalificante', lesion: 'lesión', conducta: 'conducta', barras: 'barras' };
+  var FALTAS = { falta: 1, tecnica: 1, descalificante: 1 };
+
+  function faltasDe(v, jugadorId, nombre) {
+    return v.eventos.filter(function (ev) { return FALTAS[ev.tipo] && ((jugadorId && ev.jugadorId === jugadorId) || (nombre && ev.jugador === nombre)); }).length;
+  }
+  function faltasEquipo(v, lado) {
+    var eq = lado === 'local' ? v.p.local.id : v.p.visita.id;
+    return v.eventos.filter(function (ev) { return FALTAS[ev.tipo] && ev.equipoId === eq && (ev.periodo || 1) === (v.p.periodo || 1); }).length;
+  }
+
   function ultimoDeshacible(v) {
     for (var i = 0; i < v.eventos.length; i++) {
       var t = v.eventos[i].tipo;
-      if (t === 'gol' || t === 'amarilla' || t === 'roja' || t === 'cambio' || t === 'nota') return v.eventos[i];
+      if (DESHACIBLES[t]) return v.eventos[i];
     }
     return null;
   }
@@ -85,6 +97,7 @@
     else if (p.estado === 'en_vivo' && p.relojInicio) relojTexto.textContent = p.periodo + '.º ' + nombre + ' · toca para pausar';
     else if (p.estado === 'en_vivo') { relojTexto.textContent = 'Pausado · toca para seguir'; relojBoton.classList.add('detenido'); }
     else if (p.estado === 'entretiempo') { relojTexto.textContent = 'Descanso · toca para iniciar el ' + (p.periodo + 1) + '.º ' + nombre; relojBoton.classList.add('detenido'); }
+    else if (p.estado === 'suspendido') { relojTexto.textContent = 'Partido suspendido (Art. 40)'; relojBoton.classList.add('terminado'); }
     else { relojTexto.textContent = 'Partido terminado'; relojBoton.classList.add('terminado'); }
 
     var periodo = $('arb-periodo-boton');
@@ -106,14 +119,63 @@
     var deshacible = ultimoDeshacible(v);
     var botonDeshacer = $('arb-deshacer');
     botonDeshacer.disabled = !activo || !deshacible;
-    botonDeshacer.textContent = deshacible ? 'Deshacer ' + deshacible.tipo : 'Deshacer';
+    botonDeshacer.textContent = deshacible ? 'Deshacer ' + (NOMBRES_TIPO[deshacible.tipo] || deshacible.tipo) : 'Deshacer';
 
     var ultimo = v.eventos[0];
     $('arb-ultimo').textContent = ultimo
       ? 'Último: ' + (ultimo.minuto != null ? ultimo.minuto + "' · " : '') + L.describir(ultimo, p.torneo.disciplina).titulo + (ultimo.equipo && ultimo.tipo !== 'gol' ? ' · ' + ultimo.equipo : ultimo.tipo === 'gol' && !ultimo.jugador ? ' · ' + ultimo.equipo : '')
       : 'Sin registros todavía.';
 
+    pintarReglamento(v);
     pintarPendiente();
+    pintarDuplicados(v);
+  }
+
+  // ---------- Avisos del reglamento ----------
+  function pintarReglamento(v) {
+    var p = v.p;
+    var avisos = [];
+    if (p.torneo.vocal && !p.verificado && p.estado === 'programado') avisos.push({ texto: 'Falta la verificación del vocal: no se puede iniciar (Art. 9).', enlace: '/arbitro/' + id + '/verificar/', boton: 'Verificar' });
+    if (disc.marcador === 'goles' && Math.abs(p.golesLocal - p.golesVisita) >= 10 && p.estado !== 'finalizado') avisos.push({ texto: 'Diferencia de 10 goles: el árbitro da por terminado el partido (Art. 24).' });
+    if (p.estado === 'finalizado' && p.torneo.vocal && p.hoja === 'abierta') avisos.push({ texto: 'Partido terminado: falta cerrar la hoja de vocalía con las firmas.', enlace: '/arbitro/' + id + '/cierre/', boton: 'Ir al cierre' });
+    if (p.estado === 'suspendido') avisos.push({ texto: 'Partido suspendido. El Comité fija la continuación (Art. 40).' });
+    var caja = $('arb-reglamento');
+    caja.textContent = '';
+    caja.hidden = !avisos.length && !alerta;
+    if (alerta) caja.appendChild(L.crear('p', 'arb-alerta', alerta));
+    avisos.forEach(function (a) {
+      var fila = L.crear('p', '', a.texto + ' ');
+      if (a.enlace) { var ln = L.crear('a', '', a.boton); ln.href = a.enlace; fila.appendChild(ln); }
+      caja.appendChild(fila);
+    });
+    if (disc.faltas) {
+      ['local', 'visita'].forEach(function (lado) {
+        var n = faltasEquipo(v, lado);
+        var el = $('arb-faltas-' + lado);
+        if (!el) return;
+        el.textContent = 'Faltas del equipo: ' + n + (n >= 5 ? ' · 2 TL al rival' : n === 4 ? ' · una más y hay 2 TL' : '');
+        el.classList.toggle('bonus', n >= 5);
+      });
+    }
+  }
+
+  // ---------- Árbitro y vocal marcaron lo mismo ----------
+  function pintarDuplicados(v) {
+    var caja = $('arb-duplicados');
+    var lista = v.eventos.filter(function (ev) { return ev.duplicadoDe && ev.id; });
+    caja.textContent = '';
+    caja.hidden = !lista.length;
+    lista.slice(0, 2).forEach(function (ev) {
+      var fila = L.crear('div', 'arb-dup');
+      fila.appendChild(L.crear('p', '', '¿Es el mismo? Árbitro y vocal marcaron ' + L.describir(ev, v.p.torneo.disciplina).titulo + ' · ' + (ev.equipo || '') + ' (' + ev.minuto + "')."));
+      var si = L.crear('button', 'arb-dup-si', 'Es el mismo');
+      var no = L.crear('button', '', 'Son dos');
+      si.type = no.type = 'button';
+      si.addEventListener('click', function () { encolar({ accion: 'duplicado', evento: ev.id, mismo: true }); });
+      no.addEventListener('click', function () { encolar({ accion: 'duplicado', evento: ev.id, mismo: false }); });
+      fila.appendChild(si); fila.appendChild(no);
+      caja.appendChild(fila);
+    });
   }
 
   // ---------- Aviso "¿quién fue?" ----------
@@ -128,7 +190,7 @@
         if (j) lista.push(j);
       }
     });
-    nominas[lado].convocados.forEach(function (j) { if (!vistos[j.nombre]) { vistos[j.nombre] = true; lista.push(j); } });
+    nominas[lado].convocados.forEach(function (j) { if (!vistos[j.nombre] && !j.suspendido) { vistos[j.nombre] = true; lista.push(j); } });
     return lista.slice(0, 5);
   }
 
@@ -136,13 +198,15 @@
     var caja = $('arb-pendiente');
     if (!pendiente) { caja.hidden = true; return; }
     caja.hidden = false;
-    var etiquetas = { gol: disc.marcador === 'goles' ? 'Gol' : '+' + pendiente.valor, amarilla: 'Amarilla', roja: 'Roja' };
+    var etiquetas = { gol: disc.marcador === 'goles' ? 'Gol' : '+' + pendiente.valor, amarilla: 'Amarilla', roja: 'Roja', falta: 'Falta', tecnica: 'Técnica', descalificante: 'Descalificante' };
     $('arb-pendiente-texto').textContent = etiquetas[pendiente.tipo] + ' · ' + nombreLado(pendiente.lado) + ' · ¿quién fue?';
     var cont = $('arb-sugeridos');
     cont.textContent = '';
     var nomina = nominas[pendiente.lado];
+    var vv = vista();
     sugeridos(pendiente.lado).forEach(function (j) {
-      var b = L.crear('button', '', (j.dorsal != null ? j.dorsal + ' · ' : '') + j.nombre);
+      var f = FALTAS[pendiente.tipo] ? faltasDe(vv, j.id, j.nombre) : 0;
+      var b = L.crear('button', f >= 4 ? 'alerta' : '', (j.dorsal != null ? j.dorsal + ' · ' : '') + j.nombre + (FALTAS[pendiente.tipo] ? ' · ' + f + ' f.' : ''));
       b.type = 'button';
       b.addEventListener('click', function () { asignar({ jugador: j.id, nombre: j.nombre }); });
       cont.appendChild(b);
@@ -217,7 +281,7 @@
       var b = L.crear('button');
       b.type = 'button';
       b.appendChild(L.crear('b', '', p.dorsal !== null && p.dorsal !== undefined ? String(p.dorsal) : '·'));
-      b.appendChild(document.createTextNode(p.nombre));
+      b.appendChild(document.createTextNode(p.nombre + (p.suspendido ? ' · suspendido' : '')));
       b.dataset.buscar = p.nombre.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
       b.addEventListener('click', function () {
         hoja.close();
@@ -309,9 +373,22 @@
     var empate = p.golesLocal === p.golesVisita;
     var debeHaberGanador = (p.faseCodigo !== 'grupos' && p.faseCodigo !== 'amistoso') || !p.torneo.empates;
     if (empate && debeHaberGanador) {
-      opciones('Empate: ¿quién ganó (penales)?', ['local', 'visita'].map(function (lado) {
-        return { texto: nombreLado(lado), accion: function () { encolar({ accion: 'finalizar', ganador: lado }); } };
-      }));
+      var basquet = p.torneo.disciplina === 'basquet';
+      var lista = [];
+      if (basquet && p.periodo <= (p.torneo.periodos || 2)) {
+        lista.push({ texto: 'Jugar prórroga de 3 minutos (Art. 30)', accion: function () {
+          if (p.estado === 'en_vivo') encolar({ accion: 'fin_periodo' });
+          encolar({ accion: 'iniciar' });
+        } });
+      }
+      ['local', 'visita'].forEach(function (lado) {
+        lista.push({ texto: 'Ganó ' + nombreLado(lado) + (basquet ? ' (tiros libres)' : ' (penales)'), accion: function () {
+          var pen = prompt((basquet ? 'Tiros libres' : 'Penales') + ' convertidos, por ejemplo 4-3 (opcional):', '');
+          var m = pen && pen.match(/(\d+)\D+(\d+)/);
+          encolar({ accion: 'finalizar', ganador: lado, penalesLocal: m ? Number(m[1]) : null, penalesVisita: m ? Number(m[2]) : null });
+        } });
+      });
+      opciones(basquet ? 'Empate: prórroga o tiros libres' : 'Empate: ¿quién ganó los penales? (Art. 23)', lista);
       return;
     }
     if (confirm('¿Finalizar el partido con ' + p.local.nombre + ' ' + p.golesLocal + ' – ' + p.golesVisita + ' ' + p.visita.nombre + '?')) encolar({ accion: 'finalizar' });
@@ -320,15 +397,43 @@
   $('arb-mas').addEventListener('click', function () {
     var p = vista().p;
     var lista = [];
+    if (p.estado === 'programado' || p.estado === 'en_vivo' || p.estado === 'entretiempo') {
+      lista.push({ texto: 'Verificar nóminas y tutores', accion: function () { location.href = '/arbitro/' + id + '/verificar/'; } });
+    }
     if (p.estado === 'en_vivo' || p.estado === 'entretiempo') {
       lista.push({ texto: 'Ajustar reloj', accion: ajustarReloj });
       lista.push({ texto: 'Finalizar partido', accion: finalizar });
     }
+    if (p.estado !== 'finalizado' && p.estado !== 'suspendido') {
+      lista.push({ texto: p.estado === 'programado' ? 'No se presentó un equipo' : 'Un equipo quedó bajo el mínimo', accion: noSePresento });
+      lista.push({ texto: 'Suspender partido (lluvia, riesgo…)', accion: suspender });
+    }
+    if (p.estado === 'suspendido') lista.push({ texto: 'Continuar el partido suspendido', accion: function () { encolar({ accion: 'continuar' }); } });
+    lista.push({ texto: 'Cierre y firmas de la hoja', accion: function () { location.href = '/arbitro/' + id + '/cierre/'; } });
+    lista.push({ texto: 'Ver la hoja oficial', accion: function () { location.href = '/arbitro/' + id + '/hoja/'; } });
     if (p.estado === 'finalizado' && esEditor) lista.push({ texto: 'Reabrir partido', accion: function () { encolar({ accion: 'reabrir' }); } });
     lista.push({ texto: 'Ver registro completo', accion: verRegistro });
     lista.push({ texto: 'Ver la página pública', accion: function () { window.open('/partido/' + id + '/', '_blank'); } });
     opciones('Más acciones', lista);
   });
+
+  function noSePresento() {
+    var p = vista().p;
+    var antes = p.estado === 'programado';
+    var lados = ['local', 'visita'].map(function (lado) {
+      return { texto: nombreLado(lado), accion: function () {
+        if (confirm((antes ? 'No se presentó ' : 'Quedó bajo el mínimo ') + nombreLado(lado) + '. El partido termina con el resultado del reglamento. ¿Confirmas?')) encolar({ accion: 'no_se_presento', lado: lado });
+      } };
+    });
+    if (antes) lados.push({ texto: 'Ninguno de los dos', accion: function () { if (confirm('Ningún equipo se presentó: los dos reciben 0 puntos. ¿Confirmas?')) encolar({ accion: 'no_se_presento', lado: 'ambos' }); } });
+    opciones(antes ? '¿Qué equipo no se presentó? (Arts. 18, 21 y 29)' : '¿Qué equipo quedó bajo el mínimo? (Art. 21)', lados);
+  }
+
+  function suspender() {
+    var motivo = prompt('Motivo de la suspensión (lluvia intensa, cancha insegura, emergencia…):', '');
+    if (motivo === null) return;
+    encolar({ accion: 'suspender', motivo: motivo || 'Sin motivo' });
+  }
 
   function verRegistro() {
     var v = vista();
@@ -339,6 +444,8 @@
     v.eventos.forEach(function (ev) {
       var li = L.fila(ev, v.p.torneo.disciplina);
       if (ev.pendiente) li.classList.add('pendiente');
+      if (v.p.torneo.vocal && ev.origen && ev.origen !== 'panel') li.appendChild(L.crear('span', 'r-origen r-' + ev.origen, ev.origen === 'vocal' ? 'Vocal' : 'Árbitro'));
+      if (ev.decision) li.querySelector('.r-texto').appendChild(L.crear('span', '', 'Decisión: ' + ev.decision));
       ol.appendChild(li);
     });
     if (!v.eventos.length) ol.appendChild(L.crear('li', 'r-sistema', 'Sin registros.'));
@@ -363,6 +470,73 @@
     encolar({ accion: 'anular', evento: ev.id });
   });
 
+  // ---------- Novedad: lesión, técnica, descalificante, conducta, barras (Anexo 1) ----------
+  var novedad = $('novedad');
+  var nov = null;
+  var EFECTOS = {
+    lesion: 'Al guardar se detiene el reloj y se activa el protocolo de atención (Art. 17).',
+    tecnica: 'Cuenta como falta del jugador y del equipo (Arts. 31 y 32).',
+    descalificante: 'Sale del partido y no juega el siguiente hasta que revise el Comité (Arts. 32 y 36).',
+    conducta: 'Queda en la hoja para revisión institucional (Art. 37).',
+    barras: 'Secuencia del Art. 35: advertencia, retiro o reubicación y, si persiste, suspensión.',
+    nota: 'Queda en la hoja de vocalía.',
+  };
+  var CON_PERSONA = { lesion: 1, tecnica: 1, descalificante: 1, conducta: 1 };
+
+  function pintarNovedad() {
+    novedad.querySelectorAll('[data-nov]').forEach(function (b) { b.classList.toggle('activo', b.dataset.nov === nov.tipo); });
+    novedad.querySelectorAll('[data-nov-lado]').forEach(function (b) { b.classList.toggle('activo', b.dataset.novLado === nov.lado); });
+    novedad.querySelectorAll('[data-nivel]').forEach(function (b) { b.classList.toggle('activo', Number(b.dataset.nivel) === nov.nivel); });
+    $('nov-barras').hidden = nov.tipo !== 'barras';
+    $('nov-efecto').textContent = EFECTOS[nov.tipo] || '';
+    var cont = $('nov-personas');
+    cont.textContent = '';
+    cont.hidden = !CON_PERSONA[nov.tipo] || !nov.lado;
+    if (cont.hidden) return;
+    sugeridos(nov.lado).forEach(function (j) {
+      var b = L.crear('button', nov.persona && nov.persona.nombre === j.nombre ? 'activo' : '', j.nombre);
+      b.type = 'button';
+      b.addEventListener('click', function () { nov.persona = { jugador: j.id, nombre: j.nombre }; pintarNovedad(); });
+      cont.appendChild(b);
+    });
+    var buscar = L.crear('button', 'buscar', nov.persona && !sugeridos(nov.lado).some(function (j) { return j.nombre === nov.persona.nombre; }) ? nov.persona.nombre : 'Buscar en el curso');
+    buscar.type = 'button';
+    buscar.addEventListener('click', function () {
+      elegir('¿Quién?', nominas[nov.lado], [], function (j) { nov.persona = j; pintarNovedad(); }, true);
+    });
+    cont.appendChild(buscar);
+  }
+
+  if (novedad) {
+    $('arb-novedad').addEventListener('click', function () {
+      nov = { tipo: disc.faltas ? 'tecnica' : 'lesion', lado: null, persona: null, nivel: 1 };
+      $('nov-detalle').value = '';
+      $('nov-decision').value = '';
+      pintarNovedad();
+      abrirDialogo(novedad);
+    });
+    novedad.querySelectorAll('[data-nov]').forEach(function (b) { b.addEventListener('click', function () { nov.tipo = b.dataset.nov; nov.persona = null; pintarNovedad(); }); });
+    novedad.querySelectorAll('[data-nov-lado]').forEach(function (b) { b.addEventListener('click', function () { nov.lado = nov.lado === b.dataset.novLado ? null : b.dataset.novLado; nov.persona = null; pintarNovedad(); }); });
+    novedad.querySelectorAll('[data-nivel]').forEach(function (b) { b.addEventListener('click', function () { nov.nivel = Number(b.dataset.nivel); pintarNovedad(); }); });
+    $('nov-guardar').addEventListener('click', function () {
+      var necesitaEquipo = nov.tipo === 'tecnica' || nov.tipo === 'descalificante' || nov.tipo === 'barras';
+      if (necesitaEquipo && !nov.lado) { alert('Elige el equipo.'); return; }
+      var detalle = $('nov-detalle').value.trim();
+      if (!detalle && nov.tipo !== 'tecnica' && nov.tipo !== 'descalificante') { $('nov-detalle').focus(); return; }
+      var a = { accion: 'evento', tipo: nov.tipo, equipo: nov.lado ? (nov.lado === 'local' ? estado.partido.local.id : estado.partido.visita.id) : null,
+        minuto: minutoAhora(), clienteId: idCliente(), detalle: detalle, decision: $('nov-decision').value.trim() };
+      if (nov.tipo === 'barras') a.valor = nov.nivel;
+      if (nov.persona) {
+        if (nov.persona.alumno) a.alumno = nov.persona.alumno; else a.jugador = nov.persona.jugador;
+        a.nombreJugador = nov.persona.nombre;
+      }
+      novedad.close();
+      encolar(a);
+    });
+  }
+
+  function abrirDialogo(d) { if (!d.open) { if (d.showModal) d.showModal(); else d.setAttribute('open', ''); } }
+
   // ---------- Cola y envío ----------
   function encolar(accion) {
     accion.t = Date.now() + desfase;
@@ -370,6 +544,14 @@
     guardarCola();
     pintar();
     enviar();
+  }
+
+  var alerta = null;
+  function mostrarAlerta(texto) {
+    alerta = texto;
+    if (navigator.vibrate) navigator.vibrate([80, 60, 80]);
+    clearTimeout(mostrarAlerta.t);
+    mostrarAlerta.t = setTimeout(function () { alerta = null; pintar(); }, 9000);
   }
 
   function estadoConexion(texto, mal) {
@@ -397,6 +579,7 @@
       enviando = false;
       if (res.ok) {
         cola.shift(); guardarCola();
+        if (res.datos.aviso) mostrarAlerta(res.datos.aviso);
         estado = res.datos; desfase = res.datos.ahora - Date.now();
         pintar(); enviar();
       } else if (res.status === 401) {
@@ -417,7 +600,7 @@
   // Cambios hechos desde otro celular.
   setInterval(function () {
     if (cola.length || enviando || document.hidden) return;
-    fetch('/api/partido/' + id, { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+    fetch('/api/arbitro/' + id, { cache: 'no-store', credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
       if (d && !cola.length) { estado = d; desfase = d.ahora - Date.now(); pintar(); }
     }).catch(function () {});
   }, 10000);

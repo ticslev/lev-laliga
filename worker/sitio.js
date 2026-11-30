@@ -13,7 +13,7 @@ const SELECT_LISTA = `SELECT p.*, t.nombre AS torneo_nombre, t.slug AS torneo_sl
   FROM partidos p JOIN torneos t ON t.id = p.torneo_id
   LEFT JOIN equipos l ON l.id = p.local_id LEFT JOIN equipos v ON v.id = p.visita_id`;
 import {
-  vistaPortada, vistaFixture, vistaPosiciones, vistaEquipos, vistaEquipo, vistaPartido, vistaVivo, vistaTv, vistaEntrar, vista404, vistaCalendario,
+  vistaPortada, vistaReglamento, vistaFixture, vistaPosiciones, vistaEquipos, vistaEquipo, vistaPartido, vistaVivo, vistaTv, vistaEntrar, vista404, vistaCalendario,
 } from './vistas/publico.js';
 import { conectar } from './vivo.js';
 
@@ -140,6 +140,8 @@ export async function rutaPublica(request, env, url) {
     ]);
     return html(vistaVivo({ enJuego, hoy: deHoy }));
   }
+
+  if (ruta === '/reglamento/') return html(vistaReglamento());
 
   if (ruta === '/calendario/') {
     const filtro = url.searchParams.get('c') || null;

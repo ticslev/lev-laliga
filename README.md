@@ -143,3 +143,23 @@ En local no hay Durable Object: la página del partido se actualiza consultando 
 - Cada toque del árbitro escribe 1 o 2 filas en D1.
 - La página pública lee de D1 solo al abrirse. Mientras el partido está en juego, cada cambio le llega por el WebSocket, así que no hace más lecturas.
 - El Durable Object usa la API de hibernación: si nadie envía nada, no consume.
+
+## Reglamento 2026-2027 y hoja de vocalía
+
+El sitio aplica el *Reglamento institucional de fútbol y básquet* (PDF en `public/_app/reglamento-2026-2027.pdf`, publicado en `/reglamento/`). Las reglas viven en `worker/reglamento.js`.
+
+- **Tabla:** fútbol por puntos, diferencia de goles, goles a favor, resultado entre empatados, fair play y sorteo (Art. 25). Básquet por puntos, resultado directo, diferencia, puntos a favor, fair play y sorteo (Art. 33). Si quedan iguales en todo, el Comité anota el sorteo en el torneo.
+- **No se presentó:** fútbol 3-0; si faltan los dos equipos, 0 puntos y −3 de diferencia cada uno. Básquet 20-0 y 0 puntos (Arts. 21 y 29).
+- **Tarjetas:** las amarillas no se acumulan. Dos en un partido, una roja o una falta descalificante crean una suspensión preventiva del siguiente partido, que el Comité confirma (con N partidos) o levanta (Arts. 26 y 36).
+- **Básquet:** 2 × 10 min. Con 5 faltas el jugador queda excluido y, desde la 5.ª falta del equipo en cada tiempo, hay 2 TL. En eliminatorias, prórroga de 3 min o tiros libres (Arts. 28, 30 y 31).
+- **Vocal:** obligatorio en Básica Superior (8vo–10mo) y Bachillerato. Ahí anotan **vocal y árbitro a la vez**, y si los dos marcan lo mismo en menos de 20 s el sitio pregunta “¿Es el mismo?”. De 2do a 7mo todo lo registra el árbitro.
+- **Pasos de la hoja:**
+  1. `/arbitro/:id/verificar/`: nómina de hasta 10 por equipo, tomada del curso, con camiseta; tutor o docente delegado; uniforme. Sin esto no se puede iniciar (Art. 9).
+  2. `/arbitro/:id/`: el partido en vivo, con Faltas y “Novedad” (lesión, técnica, descalificante, conducta, barras, nota), “No se presentó” y “Suspender partido”.
+  3. `/arbitro/:id/cierre/`: marcador por tiempo, observaciones y 5 firmas con el dedo (o “se negó a firmar”). Al cerrar, solo el Comité puede corregir.
+  4. `/arbitro/:id/hoja/`: la hoja oficial del Anexo 1, lista para imprimir o guardar en PDF.
+- **Roles nuevos:**
+  - **Vocal:** solo sus partidos.
+  - **Comité Organizador:** lo del editor más `/panel/comite/`, para validar hojas, suspensiones, reclamos (Art. 38), partidos suspendidos (Art. 40) y sorteos.
+  - La asignación por día se hace en `/panel/asignar/`.
+- Las lesiones, la conducta, las barras y las notas no salen en la página pública del partido.
