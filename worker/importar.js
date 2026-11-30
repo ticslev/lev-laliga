@@ -247,6 +247,8 @@ export async function importarCampeonato(db, filas, { reemplazar = false, tempor
 
   // 4. Días de juego (las fechas se ponen en el panel; si ya tenían fecha, se conservan)
   await enTandas(db, [...dias].map((d) => db.prepare('INSERT INTO dias_juego (numero) VALUES (?) ON CONFLICT (numero) DO NOTHING').bind(d)));
+  // Si el Excel nuevo tiene menos días (p. ej. 56 → 39), se quitan los días que quedaron sin partidos.
+  await ejecutar(db, 'DELETE FROM dias_juego WHERE numero NOT IN (SELECT DISTINCT dia FROM partidos WHERE dia IS NOT NULL)');
   await aplicarFechas(db);
   const enlazados = await enlazarCursos(db);
   for (const t of lista) await completarCruces(db, t.id);
