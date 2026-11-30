@@ -54,7 +54,9 @@ function partidoPara(p, lado, origen) {
 
 export async function rutaPublicaciones(request, env, url, yo) {
   const db = env.DB;
-  const origen = url.origin;
+  // Los enlaces y QR de las publicaciones siempre apuntan al sitio oficial, aunque el panel
+  // se abra desde otra dirección (pruebas, workers.dev). SITIO_URL permite cambiarlo.
+  const origen = String(env.SITIO_URL || 'https://laliga.lev.edu.ec').replace(/\/+$/, '');
   if (request.method === 'POST') {
     let d;
     try { d = await request.json(); } catch { return error('Datos no válidos.'); }
