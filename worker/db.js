@@ -259,6 +259,11 @@ async function migrar(db) {
   if (!colores) {
     await db.batch([db.prepare(SQL_COLORES_PARALELO), db.prepare("INSERT INTO ajustes (clave, valor) VALUES ('colores_paralelo', '1') ON CONFLICT (clave) DO NOTHING")]);
   }
+  const grado = await db.prepare("SELECT valor FROM ajustes WHERE clave = 'nombres_grado'").first();
+  if (!grado) {
+    await nombresConGrado(db);
+    await db.prepare("INSERT INTO ajustes (clave, valor) VALUES ('nombres_grado', '1') ON CONFLICT (clave) DO NOTHING").run();
+  }
   const hecho = await db.prepare("SELECT valor FROM ajustes WHERE clave = 'reglamento_2026'").first();
   if (!hecho) {
     await db.batch([
@@ -267,6 +272,23 @@ async function migrar(db) {
       db.prepare("INSERT INTO ajustes (clave, valor) VALUES ('reglamento_2026', '1') ON CONFLICT (clave) DO NOTHING"),
     ]);
   }
+}
+
+// Nombre de cada equipo con su grado: «3RO BGU VANGUARDISTAS», «2DO EGB AMABLES».
+// Toma el grado del curso enlazado; si el nombre ya lo trae, no lo repite.
+export async function nombresConGrado(db) {
+  const { results } = await db.prepare(`SELECT q.id, q.nombre, c.nivel FROM equipos q JOIN cursos c ON c.id = q.curso_id
+    WHERE q.exhibicion = 0 AND c.nivel IS NOT NULL AND c.nivel <> ''`).all();
+  const sentencias = [];
+  for (const q of results || []) {
+    const grado = String(q.nivel).trim().toLocaleUpperCase('es');
+    let base = String(q.nombre).trim().toLocaleUpperCase('es');
+    if (base.startsWith(grado + ' ')) base = base.slice(grado.length + 1).trim();
+    const nombre = `${grado} ${base}`;
+    if (nombre !== q.nombre) sentencias.push(db.prepare('UPDATE equipos SET nombre = ? WHERE id = ?').bind(nombre, q.id));
+  }
+  for (let i = 0; i < sentencias.length; i += 80) await db.batch(sentencias.slice(i, i + 80));
+  return sentencias.length;
 }
 
 // Color de cada paralelo: el mismo en todas sus competencias, distinto dentro de su nivel

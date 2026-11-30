@@ -69,6 +69,13 @@ ${sinCabecera ? '' : `<footer class="pie contenedor">
 </html>`;
 }
 
+// En los marcadores grandes, el grado va en una línea pequeña sobre el paralelo:
+// «3RO BGU VANGUARDISTAS» → 3RO BGU / VANGUARDISTAS. Devuelve HTML ya escapado.
+export function nombreGrande(nombre) {
+  const m = String(nombre || '').match(/^(\d+\S*\s+(?:EGB|BGU))\s+(.+)$/i);
+  return m ? `<small class="mg-grado">${e(m[1])}</small>${e(m[2])}` : e(nombre);
+}
+
 export function nombreLocal(p) {
   return p.local_nombre || p.etiqueta_local || 'Por definir';
 }

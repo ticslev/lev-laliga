@@ -118,7 +118,8 @@ export async function rutaPublicaciones(request, env, url, yo) {
     const env = enviados.get(it.curso);
     return {
       ...it,
-      cursoTexto: c ? c.nivel : '',
+      // Si el nombre del equipo ya trae el grado («3RO EGB CREATIVOS»), no se repite.
+      cursoTexto: c && !it.equipo.nombre.toLocaleUpperCase('es').startsWith(String(c.nivel).toLocaleUpperCase('es') + ' ') ? c.nivel : '',
       partidos: it.partidos.map((x) => ({ ...x, qr: modo === 'dia' ? qrDe(x.url) : null })),
       huella: h,
       estado: !env ? 'nuevo' : env.huella === h ? 'enviado' : 'cambio',

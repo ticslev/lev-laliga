@@ -26,8 +26,8 @@ ${sig ? `<a href="${enlace(sig.numero)}">Día ${sig.numero} ›</a>` : '<span></
 ${!dia.fecha ? '<p class="aviso">Este día de juego todavía no tiene fecha: la imagen dirá “Día de juego ' + dia.numero + '”. Pon las fechas en <a href="/panel/dias/">Días de juego</a>.</p>' : ''}
 ${items.length ? `<button type="button" class="boton-grande pub-todas" id="pub-todas"><span><b>Descargar las ${items.length} imágenes</b><small>Un .zip con un archivo por paralelo${pendientes ? ` · ${pendientes} sin enviar` : ' · todas enviadas'}${cambios ? ` · ${cambios} con cambios` : ''}</small></span><span class="flecha-grande">↓</span></button>` : ''}
 <div class="caja pub-lista">${items.map((it, n) => `<article class="pub-item" data-i="${n}">
-<button type="button" class="pub-mini" data-ver="${n}" aria-label="Ver la imagen de ${e(it.cursoTexto)} ${e(it.equipo.nombre)}"><span class="pub-cargando">…</span></button>
-<div class="pub-texto"><b>${e(it.cursoTexto)} · ${e(it.equipo.nombre)}</b>
+<button type="button" class="pub-mini" data-ver="${n}" aria-label="Ver la imagen de ${e([it.cursoTexto, it.equipo.nombre].filter(Boolean).join(' '))}"><span class="pub-cargando">…</span></button>
+<div class="pub-texto"><b>${e([it.cursoTexto, it.equipo.nombre].filter(Boolean).join(' · '))}</b>
 <span class="pub-resumen">${iconoDeporte(it.partidos[0].disciplina, it.partidos[0].rama, 's')} ${e(resumen(it))}</span>
 <div class="pub-acciones"><button type="button" class="boton boton-chico pub-compartir" data-compartir="${n}">Compartir</button><button type="button" class="boton boton-chico boton-claro" data-descargar="${n}">Descargar</button>
 <span class="pub-estado pub-${it.estado}" data-estado="${n}">${it.estado === 'enviado' ? '✓ Enviado' : it.estado === 'cambio' ? 'Cambió: reenviar' : ''}</span></div></div>

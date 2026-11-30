@@ -1053,3 +1053,26 @@ abbr { text-decoration: none; }
 /* Página del partido: fecha larga en el centro y mensaje sin registros */
 .marcador-partido .mg-goles small { display: block; white-space: normal; text-align: center; max-width: 7.5em; line-height: 1.15; font-size: clamp(18px, 4.6vw, 26px); }
 .relato li.r-vacio { display: block; }
+
+/* Alumnos de cada curso en la página del partido */
+.al-pestanas > input { position: absolute; opacity: 0; pointer-events: none; }
+.al-pestanas > label { display: inline-block; margin: 12px 6px 4px 0; padding: 8px 12px; border-radius: 999px; border: 1.5px solid rgba(255, 255, 255, .18); font-size: 13px; font-weight: 700; cursor: pointer; max-width: 100%; }
+.al-pestanas > input:checked + label { background: var(--oro); border-color: var(--oro); color: #2a1c00; }
+.al-pestanas > input:focus-visible + label { outline: 2px solid #fff; outline-offset: 2px; }
+.al-col { display: none; }
+#al-pl:checked ~ .al-columnas .al-l, #al-pv:checked ~ .al-columnas .al-v { display: block; }
+.al-col h3 { display: flex; align-items: center; gap: 10px; margin: 14px 0 2px; font-size: 15px; }
+.al-cuenta { margin: 0 0 10px; font-size: 12.5px; opacity: .7; }
+.al-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; font-size: 14px; }
+.al-lista li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid rgba(255, 255, 255, .07); }
+.al-lista li:not(.al-nomina) { opacity: .72; }
+.al-lista li.al-nomina + li:not(.al-nomina) { border-top: 1px dashed rgba(255, 255, 255, .25); margin-top: 6px; padding-top: 12px; }
+.al-nombre { flex: 1; min-width: 0; }
+.al-sin { border: 1.5px solid rgba(255, 255, 255, .18); }
+.al-goles { display: inline-flex; align-items: center; gap: 4px; font-weight: 800; font-size: 13px; color: var(--oro); }
+@media (min-width: 760px) {
+  .al-pestanas > label { display: none; }
+  .al-columnas { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  .al-col { display: block; }
+}
+.mg-equipo b .mg-grado { display: block; font-size: .68em; letter-spacing: .06em; opacity: .7; font-weight: 700; }

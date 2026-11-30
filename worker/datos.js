@@ -134,6 +134,24 @@ export async function convocadosDe(db, equipoId) {
   return todos(db, 'SELECT * FROM jugadores WHERE equipo_id = ? AND convocado = 1 AND activo = 1 ORDER BY dorsal IS NULL, dorsal, nombre', equipoId);
 }
 
+// Lista pública del curso para la página del partido: nombre corto (nombre + inicial),
+// camiseta si está en la nómina de ese partido, y sus goles/puntos y tarjetas en él.
+export async function alumnosDelPartido(db, partidoId, equipoId) {
+  return todos(db, `SELECT a.id, a.nombre, MAX(n.camiseta) AS camiseta, MAX(n.jugador_id IS NOT NULL) AS en_nomina,
+      COALESCE((SELECT SUM(ev.valor) FROM eventos ev JOIN jugadores j2 ON j2.id = ev.jugador_id
+        WHERE ev.partido_id = ?1 AND j2.alumno_id = a.id AND ev.tipo = 'gol' AND ev.anulado = 0 AND ev.duplicado_de IS NULL
+          AND (ev.detalle IS NULL OR ev.detalle != 'autogol')), 0) AS anotados,
+      (SELECT COUNT(*) FROM eventos ev JOIN jugadores j2 ON j2.id = ev.jugador_id
+        WHERE ev.partido_id = ?1 AND j2.alumno_id = a.id AND ev.tipo = 'amarilla' AND ev.anulado = 0 AND ev.duplicado_de IS NULL) AS amarillas,
+      (SELECT COUNT(*) FROM eventos ev JOIN jugadores j2 ON j2.id = ev.jugador_id
+        WHERE ev.partido_id = ?1 AND j2.alumno_id = a.id AND ev.tipo = 'roja' AND ev.anulado = 0 AND ev.duplicado_de IS NULL) AS rojas
+    FROM alumnos a JOIN equipos q ON q.curso_id = a.curso_id
+    LEFT JOIN jugadores j ON j.alumno_id = a.id AND j.equipo_id = q.id
+    LEFT JOIN nominas n ON n.jugador_id = j.id AND n.partido_id = ?1
+    WHERE q.id = ?2 AND a.activo = 1
+    GROUP BY a.id ORDER BY a.nombre_completo`, partidoId, equipoId);
+}
+
 // Alumnos activos del curso al que pertenece un equipo.
 export async function alumnosDelEquipo(db, equipoId) {
   return todos(db, `SELECT a.id, a.nombre, a.nombre_completo FROM alumnos a JOIN equipos q ON q.curso_id = a.curso_id

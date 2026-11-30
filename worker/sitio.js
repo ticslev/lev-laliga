@@ -4,7 +4,7 @@ import { uno, todos } from './db.js';
 import { html, json, error, hoyEcuador, ahoraEcuador, e } from './util.js';
 import {
   torneosVisibles, torneoPorSlug, partidosDeTorneo, partidosEnJuego, proximosPartidos, ultimosResultados,
-  partidosDeEquipo, partido as leerPartido, estadoPartido, jugadoresDe, convocadosDe, posiciones, anotadores, fairPlay, suspendidos,
+  partidosDeEquipo, partido as leerPartido, estadoPartido, jugadoresDe, convocadosDe, alumnosDelPartido, posiciones, anotadores, fairPlay, suspendidos,
   disciplina, segundosReloj,
 } from './datos.js';
 
@@ -122,15 +122,17 @@ export async function rutaPublica(request, env, url) {
     if (!p) return null;
     const torneo = await uno(db, 'SELECT visible FROM torneos WHERE id = ?', p.torneo_id);
     if (!torneo?.visible) return null;
-    const [estado, jugadoresLocal, jugadoresVisita, enJuego] = await Promise.all([
+    const [estado, jugadoresLocal, jugadoresVisita, alumnosLocal, alumnosVisita, enJuego] = await Promise.all([
       estadoPartido(db, p.id),
       p.local_id ? convocadosDe(db, p.local_id) : [],
       p.visita_id ? convocadosDe(db, p.visita_id) : [],
+      p.local_id ? alumnosDelPartido(db, p.id, p.local_id) : [],
+      p.visita_id ? alumnosDelPartido(db, p.id, p.visita_id) : [],
       partidosEnJuego(db),
     ]);
     const despues = p.lugar && p.fecha ? await uno(db, `${SELECT_LISTA} WHERE p.lugar = ? AND p.fecha > ? AND substr(p.fecha, 1, 10) = ? AND p.id != ?
       ORDER BY p.fecha LIMIT 1`, p.lugar, p.fecha, p.fecha.slice(0, 10), p.id) : null;
-    return html(vistaPartido({ estado, p, jugadoresLocal, jugadoresVisita, enVivo: enJuego.length > 0, despues }));
+    return html(vistaPartido({ estado, p, jugadoresLocal, jugadoresVisita, alumnosLocal, alumnosVisita, enVivo: enJuego.length > 0, despues }));
   }
 
   if (ruta === '/vivo/') {

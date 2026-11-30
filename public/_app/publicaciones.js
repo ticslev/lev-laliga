@@ -107,6 +107,8 @@
   }
 
   // Post del día: 1080 × 1350.
+  function quien(it) { return [it.cursoTexto, it.equipo.nombre].filter(Boolean).join(' '); }
+
   function dibujarPost(R, it) {
     var c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
     var x = c.getContext('2d'), p = it.partidos[0];
@@ -151,7 +153,7 @@
     cabecera(x, R, null);
     escudo(x, it.equipo, 370, 200, 340, true);
     texto(x, mayus(it.equipo.nombre), 540, 690, { tam: 116, peso: 800, familia: TIT, alinear: 'center', max: 980 });
-    texto(x, it.cursoTexto + (D.semanaTexto ? ' · Semana del ' + D.semanaTexto : ''), 540, 742, { tam: 30, peso: 600, color: T2, alinear: 'center', max: 980 });
+    texto(x, [it.cursoTexto, D.semanaTexto ? 'Semana del ' + D.semanaTexto : ''].filter(Boolean).join(' · '), 540, 742, { tam: 30, peso: 600, color: T2, alinear: 'center', max: 980 });
     texto(x, 'ESTA SEMANA JUEGAN', 60, 850, { tam: 64, peso: 800, familia: TIT, color: ORO });
     var lista = it.partidos.slice(0, 4);
     lista.forEach(function (p, i) {
@@ -184,19 +186,19 @@
   }
   function nombreArchivo(n) {
     var it = D.items[n];
-    var base = (D.formato === 'historia' ? 'Semana' : 'Dia' + D.dia) + '_' + it.cursoTexto + '_' + it.equipo.nombre;
+    var base = (D.formato === 'historia' ? 'Semana' : 'Dia' + D.dia) + '_' + quien(it).replace(/ /g, '_');
     return base.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '_') + '.png';
   }
   function textoDe(n) {
     var it = D.items[n], p = it.partidos[0];
     var bola = p.disciplina === 'basquet' ? '🏀' : '⚽';
     if (D.formato === 'historia') {
-      return 'Esta semana juega ' + it.cursoTexto + ' ' + it.equipo.nombre + ':\n' + it.partidos.map(function (q) {
+      return 'Esta semana juega ' + quien(it) + ':\n' + it.partidos.map(function (q) {
         return (q.disciplina === 'basquet' ? '🏀 ' : '⚽ ') + q.competencia + ' vs ' + q.rival.nombre + ' · ' + (q.fecha ? q.fechaTexto : 'día de juego ' + q.dia) + ' · ' + q.hora + ' · ' + q.cancha;
       }).join('\n') + '\nSíguelos en vivo: laliga.lev.edu.ec';
     }
     var cuando = p.fecha ? p.fechaTexto : 'día de juego ' + p.dia;
-    return '¡' + titulo(relativo(p.fecha).toLowerCase()) + ' ' + it.cursoTexto + ' ' + it.equipo.nombre + '! ' + bola + ' ' + p.competencia + ' vs ' + p.rival.nombre +
+    return '¡' + titulo(relativo(p.fecha).toLowerCase()) + ' ' + quien(it) + '! ' + bola + ' ' + p.competencia + ' vs ' + p.rival.nombre +
       ' · ' + cuando + ' · ' + p.hora + ' · ' + p.cancha + '. Síguelo en vivo: ' + p.url;
   }
 

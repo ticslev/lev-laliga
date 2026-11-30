@@ -1,6 +1,6 @@
 // Páginas públicas: portada, fixture, posiciones, equipos, partido, en vivo, modo TV.
 import { e, fechaCorta, hoyEcuador, ahoraEcuador } from '../util.js';
-import { pagina, escudo, filaPartido, tarjetaPartido, centroMarcador, etiquetaEstado, vacio, nombreLocal, nombreVisita, cuando, soloGanador } from './base.js';
+import { pagina, escudo, filaPartido, tarjetaPartido, centroMarcador, etiquetaEstado, vacio, nombreLocal, nombreVisita, nombreGrande, cuando, soloGanador } from './base.js';
 import { simbolo, iconoDeporte } from './logo.js';
 import { disciplina, DISCIPLINAS, FASES, EN_JUEGO, segundosReloj, porGrupo } from '../datos.js';
 import { textoOrden, CAPITULOS, EN_CANCHA, CATEGORIAS } from '../reglamento.js';
@@ -50,9 +50,9 @@ ${niveles.length > 1 ? `<div class="selector-grupo"><span class="selector-titulo
 
 function marcadorGrande(p, { enlace = true } = {}) {
   return `<div class="marcador-grande">
-<div class="mg-equipo">${escudo(p.local_nombre, p.local_sigla, p.local_color, 'l', p.nivel)}<b>${e(nombreLocal(p))}</b></div>
+<div class="mg-equipo">${escudo(p.local_nombre, p.local_sigla, p.local_color, 'l', p.nivel)}<b>${nombreGrande(nombreLocal(p))}</b></div>
 <div class="mg-centro">${p.estado === 'programado' ? `<span class="mg-vs">${e(p.hora || (p.fecha ? p.fecha.slice(11, 16) : '') || 'vs')}</span>` : soloGanador(p) ? `<span class="mg-vs">${p.ganador === 'empate' ? 'EMPATE' : 'GANÓ ' + e((p.ganador === 'local' ? nombreLocal(p) : nombreVisita(p)).toUpperCase())}</span>` : `<span class="mg-goles" data-marcador="${p.id}">${p.goles_local} <i>–</i> ${p.goles_visita}</span>`}${reloj(p)}</div>
-<div class="mg-equipo">${escudo(p.visita_nombre, p.visita_sigla, p.visita_color, 'l', p.nivel)}<b>${e(nombreVisita(p))}</b></div>
+<div class="mg-equipo">${escudo(p.visita_nombre, p.visita_sigla, p.visita_color, 'l', p.nivel)}<b>${nombreGrande(nombreVisita(p))}</b></div>
 </div>${enlace ? `<a class="boton boton-morado boton-ancho" href="/partido/${p.id}/">${EN_JUEGO.includes(p.estado) ? 'Seguir el partido en vivo' : 'Ver el partido'}</a>` : ''}`;
 }
 
@@ -258,17 +258,33 @@ ${equipo.descripcion ? `<div class="panel-oscuro"><h3 class="mini-titulo">SOBRE 
 
 // ---------- Partido (en vivo o terminado) ----------
 
-export function vistaPartido({ estado, p, jugadoresLocal, jugadoresVisita, enVivo, despues }) {
+export function vistaPartido({ estado, p, jugadoresLocal, jugadoresVisita, alumnosLocal = [], alumnosVisita = [], enVivo, despues }) {
   const d = disciplina(p);
+  const basquet = p.disciplina === 'basquet';
+  const listaAlumnos = (lado, nombre, sigla, color, lista) => {
+    const orden = [...lista.filter((a) => a.en_nomina).sort((x, y) => (x.camiseta ?? 999) - (y.camiseta ?? 999)), ...lista.filter((a) => !a.en_nomina)];
+    const enNomina = lista.filter((a) => a.en_nomina).length;
+    const fila = (a) => `<li${a.en_nomina ? ' class="al-nomina"' : ''}><span class="alin-dorsal${a.en_nomina ? ' c-' + e(color) : ' al-sin'}">${a.en_nomina ? (a.camiseta ?? '–') : ''}</span><span class="al-nombre">${e(a.nombre)}</span>${a.anotados ? `<span class="al-goles">${iconoDeporte(p.disciplina, null, 's')}${basquet ? `${a.anotados} pts` : a.anotados > 1 ? '×' + a.anotados : ''}</span>` : ''}${'<i class="ic-tarjeta ic-amarilla" title="Amarilla"></i>'.repeat(a.amarillas || 0)}${'<i class="ic-tarjeta ic-roja" title="Roja"></i>'.repeat(a.rojas || 0)}</li>`;
+    return `<div class="al-col al-${lado}"><h3>${escudo(nombre, sigla, color, 's', p.nivel)}<span>${e(nombre)}</span></h3>
+<p class="al-cuenta">${lista.length} alumnos${enNomina ? ` · ${enNomina} en la nómina` : ''}</p>
+<ul class="al-lista">${orden.map(fila).join('')}</ul></div>`;
+  };
+  const seccionAlumnos = alumnosLocal.length || alumnosVisita.length ? `<section class="panel-oscuro alumnos-partido"><h2 class="titulo-panel">ALUMNOS</h2>
+<div class="al-pestanas">
+<input type="radio" name="al-curso" id="al-pl" checked><label for="al-pl">${e(nombreLocal(p))}</label>
+<input type="radio" name="al-curso" id="al-pv"><label for="al-pv">${e(nombreVisita(p))}</label>
+<div class="al-columnas">${listaAlumnos('l', nombreLocal(p), p.local_sigla, p.local_color, alumnosLocal)}${listaAlumnos('v', nombreVisita(p), p.visita_sigla, p.visita_color, alumnosVisita)}</div>
+</div>
+<p class="nota">Arriba, quienes están en la nómina del partido con su número de camiseta.</p></section>` : '';
   const alineacion = (nombre, lista, color) => `<div class="alin-col"><h3>${e(nombre)}</h3>${lista.length ? `<ul>${lista.filter((j) => j.activo).map((j) => `<li><span class="alin-dorsal c-${e(color)}">${j.dorsal ?? '–'}</span>${e(j.nombre)}${j.capitan ? ' <abbr title="Capitán">(C)</abbr>' : ''}</li>`).join('')}</ul>` : '<p class="nota">Sin nómina.</p>'}</div>`;
   const cuerpo = `<div class="partido" data-partido="${p.id}">
 <section class="partido-heroe">
 <div class="contenedor">
 <div class="ph-arriba"><span data-estado>${etiquetaEstado(p)}</span><span>${iconoDeporte(p.disciplina, p.rama, 'm')} ${e(p.competencia || d.nombre)} · ${e(p.nivel || p.torneo_nombre)}${p.lugar ? ' · ' + e(p.lugar) : ''}${p.fase !== 'grupos' ? ' · ' + e(FASES[p.fase]) : p.jornada ? ' · Jornada ' + p.jornada : ''}</span></div>
 <div class="marcador-grande marcador-partido">
-<a class="mg-equipo" href="${p.local_id ? `/equipos/${p.local_id}/` : '#'}">${escudo(p.local_nombre, p.local_sigla, p.local_color, 'xl', p.nivel)}<b>${e(nombreLocal(p))}</b></a>
+<a class="mg-equipo" href="${p.local_id ? `/equipos/${p.local_id}/` : '#'}">${escudo(p.local_nombre, p.local_sigla, p.local_color, 'xl', p.nivel)}<b>${nombreGrande(nombreLocal(p))}</b></a>
 <div class="mg-centro"><span class="mg-goles" id="marcador">${p.estado === 'programado' ? `<small>${e(cuando(p))}</small>` : soloGanador(p) ? `<small>${p.ganador === 'empate' ? 'EMPATE' : 'GANÓ ' + e((p.ganador === 'local' ? nombreLocal(p) : nombreVisita(p)).toUpperCase())}</small>` : `${p.goles_local} <i>–</i> ${p.goles_visita}`}</span><span id="reloj" class="reloj"></span><span id="periodo" class="periodo"></span></div>
-<a class="mg-equipo" href="${p.visita_id ? `/equipos/${p.visita_id}/` : '#'}">${escudo(p.visita_nombre, p.visita_sigla, p.visita_color, 'xl', p.nivel)}<b>${e(nombreVisita(p))}</b></a>
+<a class="mg-equipo" href="${p.visita_id ? `/equipos/${p.visita_id}/` : '#'}">${escudo(p.visita_nombre, p.visita_sigla, p.visita_color, 'xl', p.nivel)}<b>${nombreGrande(nombreVisita(p))}</b></a>
 </div>
 <p class="conexion" id="conexion" hidden></p>
 <div class="avisos-goles" data-avisos data-local="${p.local_id || ''}" data-visita="${p.visita_id || ''}" hidden>
@@ -282,7 +298,7 @@ export function vistaPartido({ estado, p, jugadoresLocal, jugadoresVisita, enViv
 ${despues ? `<a class="despues" href="/partido/${despues.id}/">Después en ${e(p.lugar)}: <b>${e(nombreLocal(despues))} vs ${e(nombreVisita(despues))}</b> · ${e(despues.hora || despues.fecha.slice(11, 16))}</a>` : ''}
 <noscript><p class="nota">Activa JavaScript para ver el relato en vivo.</p></noscript>
 </section>
-${jugadoresLocal.length || jugadoresVisita.length ? `<section class="panel-oscuro"><h2 class="titulo-panel">CONVOCADOS</h2><div class="alineaciones">${alineacion(nombreLocal(p), jugadoresLocal, p.local_color)}${alineacion(nombreVisita(p), jugadoresVisita, p.visita_color)}</div></section>` : ''}
+${seccionAlumnos || (jugadoresLocal.length || jugadoresVisita.length ? `<section class="panel-oscuro"><h2 class="titulo-panel">CONVOCADOS</h2><div class="alineaciones">${alineacion(nombreLocal(p), jugadoresLocal, p.local_color)}${alineacion(nombreVisita(p), jugadoresVisita, p.visita_color)}</div></section>` : '')}
 </div>
 <div class="festejo" id="festejo" hidden><div class="festejo-caja"><span class="festejo-texto" id="festejo-texto">¡GOL!</span><span class="festejo-equipo" id="festejo-equipo"></span></div></div>
 <script type="application/json" id="datos-partido">${JSON.stringify(estado).replace(/</g, '\\u003c')}</script>
@@ -333,7 +349,7 @@ export function vistaTv({ enJuego, proximos, resultados }) {
 <header class="tv-cabeza"><span class="logo-tv">${simbolo(64)}<span><small>LA LIGA</small>LEV</span></span><span class="tv-hora" id="tv-hora"></span></header>
 ${enJuego.length ? `<div class="tv-grilla tv-${Math.min(enJuego.length, 4)}">${enJuego.slice(0, 4).map((p) => `<div class="tv-partido">
 <div class="tv-info">${etiquetaEstado(p)} <span>${iconoDeporte(p.disciplina, p.rama, 'l')} ${e(p.competencia || disciplina(p).nombre)} · ${e(p.nivel || p.torneo_nombre)}${p.lugar ? ' · ' + e(p.lugar) : ''}</span></div>
-<div class="tv-marcador"><div>${escudo(p.local_nombre, p.local_sigla, p.local_color, 'xl', p.nivel)}<b>${e(nombreLocal(p))}</b></div><span class="tv-goles" data-marcador="${p.id}">${p.goles_local} – ${p.goles_visita}</span><div>${escudo(p.visita_nombre, p.visita_sigla, p.visita_color, 'xl', p.nivel)}<b>${e(nombreVisita(p))}</b></div></div>
+<div class="tv-marcador"><div>${escudo(p.local_nombre, p.local_sigla, p.local_color, 'xl', p.nivel)}<b>${nombreGrande(nombreLocal(p))}</b></div><span class="tv-goles" data-marcador="${p.id}">${p.goles_local} – ${p.goles_visita}</span><div>${escudo(p.visita_nombre, p.visita_sigla, p.visita_color, 'xl', p.nivel)}<b>${nombreGrande(nombreVisita(p))}</b></div></div>
 <div class="tv-reloj">${reloj(p, 'reloj')}</div></div>`).join('')}</div>`
     : `<div class="tv-sin"><h1>PRÓXIMOS PARTIDOS</h1>${proximos.slice(0, 5).map((p) => `<div class="tv-fila"><span>${e(cuando(p))}</span><b>${e(nombreLocal(p))} vs ${e(nombreVisita(p))}</b><span>${e(p.lugar || '')}</span></div>`).join('') || '<p>Sin partidos programados.</p>'}</div>`}
 ${resultados.length ? `<div class="cinta cinta-tv"><div class="cinta-pista">${[...resultados, ...resultados].map((p, i) => `<span${i >= resultados.length ? ' aria-hidden="true"' : ''}>${e(textoTicker(p))}</span>`).join('')}</div></div>` : ''}
