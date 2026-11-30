@@ -6,6 +6,7 @@ const local = (iso) => (iso ? ahoraEcuador(new Date(iso)) : '');
 // "09/12/2026 10:43" para la hoja impresa (sin "Hoy" ni "Ayer").
 const fechaFija = (t) => (t ? `${t.slice(8, 10)}/${t.slice(5, 7)}/${t.slice(0, 4)}${t.length > 10 ? ' ' + t.slice(11, 16) : ''}` : '');
 import { panelPagina } from './panel.js';
+import { iconoDeporte } from './logo.js';
 import { NOMBRE } from './base.js';
 import { FASES } from '../datos.js';
 import { FIRMAS, BARRAS, MAX_NOMINA, CATEGORIAS, categoriaNivel } from '../reglamento.js';
@@ -15,7 +16,7 @@ function cabeceraMesa(p, torneo, etiqueta, paso) {
   return `<header class="mesa-cabeza">
 <div class="mesa-meta"><a href="/arbitro/${p.id}/">‹ Partido</a><span class="mesa-chip">${e(etiqueta)}</span><span>N.º ${p.id}</span></div>
 <h2 class="mesa-titulo">${e(p.local_nombre)} <span>vs</span> ${e(p.visita_nombre)}</h2>
-<p class="mesa-sub">${e(torneo.competencia || torneo.nombre)} · ${e(torneo.nivel)}${p.fase !== 'grupos' ? ' · ' + e(FASES[p.fase] || p.fase) : ''}</p>
+<p class="mesa-sub">${iconoDeporte(torneo.disciplina, torneo.rama, 's')} ${e(torneo.competencia || torneo.nombre)} · ${e(torneo.nivel)}${p.fase !== 'grupos' ? ' · ' + e(FASES[p.fase] || p.fase) : ''}</p>
 <p class="mesa-sub">${p.fecha ? e(fechaCorta(p.fecha)) : p.dia ? `Día de juego ${p.dia}${p.hora ? ' · ' + e(p.hora) : ''}` : 'Sin fecha'}${p.lugar ? ' · ' + e(p.lugar) : ''}</p>
 <nav class="mesa-pasos" aria-label="Pasos de la vocalía">${pasos.map(([ruta, t]) => `<a href="/arbitro/${p.id}/${ruta ? ruta + '/' : ''}"${ruta === paso ? ' aria-current="step"' : ''}>${t}</a>`).join('')}</nav>
 </header>`;

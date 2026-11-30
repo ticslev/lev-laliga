@@ -9,7 +9,7 @@ import { importarCampeonato, importarAlumnos, aplicarFechas, enlazarCursos } fro
 import { datosArbitro, puedeArbitrar } from './arbitro.js';
 import { cargarEjemplo } from './ejemplo.js';
 
-const SELECT_PARTIDO = `SELECT p.*, t.nombre AS torneo_nombre, t.disciplina, t.nivel, t.puntos_empatar,
+const SELECT_PARTIDO = `SELECT p.*, t.nombre AS torneo_nombre, t.disciplina, t.nivel, t.rama, t.puntos_empatar,
   l.nombre AS local_nombre, v.nombre AS visita_nombre
   FROM partidos p JOIN torneos t ON t.id = p.torneo_id
   LEFT JOIN equipos l ON l.id = p.local_id LEFT JOIN equipos v ON v.id = p.visita_id`;

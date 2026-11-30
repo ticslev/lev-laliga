@@ -989,3 +989,27 @@ abbr { text-decoration: none; }
 
 .arb-tomar { margin-left: 6px; min-height: 36px; padding: 0 12px; border-radius: 10px; border: 0; background: var(--tinta); color: #fff; font: inherit; font-weight: 700; font-size: 12.5px; cursor: pointer; }
 .boton-grande-claro { margin-bottom: 12px; }
+
+/* Ícono del deporte en cada partido (opción B: balón real + rama M/F) */
+.ic-dep { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 50%; background: #efeaff; vertical-align: middle; width: 30px; height: 30px; }
+.ic-dep svg { width: 80%; height: 80%; display: block; }
+.ic-dep-s { width: 22px; height: 22px; }
+.ic-dep-l { width: 40px; height: 40px; }
+.ic-rama { position: absolute; right: -4px; bottom: -4px; min-width: 15px; height: 15px; padding: 0 2px; box-sizing: border-box; border-radius: 999px; border: 2px solid #fff; color: #fff; font: 800 8.5px/11px var(--cuerpo); display: flex; align-items: center; justify-content: center; }
+.ic-dep-s .ic-rama { min-width: 12px; height: 12px; font-size: 7px; border-width: 1.5px; right: -3px; bottom: -3px; }
+.ic-dep-l .ic-rama { min-width: 18px; height: 18px; font-size: 10px; }
+.ic-masculino { background: #6a38d8; }
+.ic-femenino { background: #c04683; }
+/* Dónde va */
+.pp-partido { display: grid; grid-template-columns: 40px 1fr; column-gap: 12px; align-items: center; }
+.pp-partido .ic-dep { grid-row: span 2; }
+.pp-partido b, .pp-partido small { grid-column: 2; }
+.fp-info .ic-dep, .tp-torneo .ic-dep { margin-right: 4px; }
+.tp-torneo { display: flex; align-items: center; gap: 4px; }
+.rc-cab .ic-dep { margin-right: 6px; vertical-align: -6px; }
+.arb-meta span .ic-dep, .mesa-sub .ic-dep { margin-right: 2px; }
+.asig-partido { display: grid; grid-template-columns: 30px 1fr; column-gap: 10px; align-items: center; }
+.asig-partido .ic-dep { grid-row: span 2; }
+.asig-partido b, .asig-partido small { grid-column: 2; }
+.ph-arriba .ic-dep, .tv-info .ic-dep { margin-right: 4px; }
+.mc-linea { display: flex; align-items: center; gap: 4px; }

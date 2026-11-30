@@ -144,7 +144,10 @@
         var cuando = crear('b', 'mc-cuando' + (vivo ? ' mc-vivo' : ''), textoProximo(it.proximo));
         var cuerpo = crear('span', 'mc-cuerpo');
         cuerpo.appendChild(crear('b', '', it.proximo ? 'vs ' + (it.proximo.rival || 'Por definir') : it.competencia));
-        cuerpo.appendChild(crear('span', '', it.proximo ? it.competencia + (it.proximo.lugar ? ' · ' + it.proximo.lugar : '') : 'Sin partidos pendientes · ver tabla'));
+        var linea = crear('span', 'mc-linea', it.proximo ? it.competencia + (it.proximo.lugar ? ' · ' + it.proximo.lugar : '') : 'Sin partidos pendientes · ver tabla');
+        // Ícono del deporte: SVG fijo que arma el servidor (no viene de lo que escribe un usuario).
+        if (it.icono) linea.insertAdjacentHTML('afterbegin', it.icono + ' ');
+        cuerpo.appendChild(linea);
         a.appendChild(cuando);
         a.appendChild(cuerpo);
         a.appendChild(crear('span', 'mc-puesto', it.puesto ? it.puesto + '.º' + (it.grupo ? ' ' + it.grupo : '') : '–'));

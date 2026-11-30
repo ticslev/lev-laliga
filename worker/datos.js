@@ -78,7 +78,7 @@ export async function torneoPorSlug(db, s) {
 }
 
 const SELECT_PARTIDO = `
-  SELECT p.*, t.nombre AS torneo_nombre, t.slug AS torneo_slug, t.disciplina, t.nivel, t.competencia,
+  SELECT p.*, t.nombre AS torneo_nombre, t.slug AS torneo_slug, t.disciplina, t.nivel, t.competencia, t.rama,
     l.nombre AS local_nombre, l.sigla AS local_sigla, l.color AS local_color,
     v.nombre AS visita_nombre, v.sigla AS visita_sigla, v.color AS visita_color
   FROM partidos p

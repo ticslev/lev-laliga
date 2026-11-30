@@ -3,7 +3,7 @@ import { e, fechaCorta, COLORES } from '../util.js';
 import { escudo, NOMBRE } from './base.js';
 import { DISCIPLINAS, FASES, ESTADOS, RAMAS, disciplina, porGrupo } from '../datos.js';
 import { ROLES } from '../auth.js';
-import { simbolo } from './logo.js';
+import { simbolo, iconoDeporte } from './logo.js';
 import { BARRAS, llevaVocal, textoOrden } from '../reglamento.js';
 
 export function opciones(obj, actual) {
@@ -72,7 +72,7 @@ function filaPanelPartido(p, yo) {
   const marcador = p.estado === 'programado' ? 'vs' : p.marcador ? `${p.goles_local} – ${p.goles_visita}` : p.ganador === 'empate' ? 'empate' : p.ganador === 'local' ? '✓ ganó –' : p.ganador === 'visita' ? '– ganó ✓' : `${p.goles_local} – ${p.goles_visita}`;
   return `<div class="pp-fila">
 <span class="pp-fecha">${p.fecha ? e(fechaCorta(p.fecha)) : p.dia ? `Día ${p.dia}${p.hora ? ' · ' + e(p.hora) : ''}` : 'Sin fecha'}</span>
-<span class="pp-partido"><b>${e(p.local_nombre || p.etiqueta_local || 'Por definir')} <span class="pp-marcador">${marcador}</span> ${e(p.visita_nombre || p.etiqueta_visita || 'Por definir')}</b><small>${e(p.torneo_nombre)}${p.lugar ? ' · ' + e(p.lugar) : ''}${p.fase !== 'grupos' ? ' · ' + e(FASES[p.fase]) : p.jornada ? ' · J' + p.jornada : ''}${p.arbitro_email ? ' · árbitro ' + e(p.arbitro_email.split('@')[0]) : ' · sin árbitro'}${llevaVocal(p) ? (p.vocal_email ? ' · vocal ' + e(p.vocal_email.split('@')[0]) : ' · sin vocal') : ''}</small></span>
+<span class="pp-partido">${iconoDeporte(p.disciplina, p.rama, 'l')}<b>${e(p.local_nombre || p.etiqueta_local || 'Por definir')} <span class="pp-marcador">${marcador}</span> ${e(p.visita_nombre || p.etiqueta_visita || 'Por definir')}</b><small>${e(p.torneo_nombre)}${p.lugar ? ' · ' + e(p.lugar) : ''}${p.fase !== 'grupos' ? ' · ' + e(FASES[p.fase]) : p.jornada ? ' · J' + p.jornada : ''}${p.arbitro_email ? ' · árbitro ' + e(p.arbitro_email.split('@')[0]) : ' · sin árbitro'}${llevaVocal(p) ? (p.vocal_email ? ' · vocal ' + e(p.vocal_email.split('@')[0]) : ' · sin vocal') : ''}</small></span>
 ${chipEstado(p)}${p.hoja_estado === 'cerrada' ? '<span class="chip-estado chip-lila">Hoja cerrada</span>' : p.hoja_estado === 'validada' ? '<span class="chip-estado chip-ok">Hoja validada</span>' : ''}
 <span class="pp-acciones">${p.local_id && p.visita_id ? accionesMesa(p, yo) : ''}${yo.editor ? `<a class="boton boton-chico boton-claro" href="/panel/partidos/${p.id}/">Editar</a>` : ''}</span>
 </div>`;
@@ -414,7 +414,7 @@ export function vistaArbitro({ yo, datos }) {
   const varios = d.botones.length > 1;
   const cuerpo = `<div class="arbitro" id="arbitro">
 <header class="arb-cabeza">
-<div class="arb-meta"><a href="/panel/arbitrar/" aria-label="Volver">‹ Partidos</a><span>${e(p.nivel || p.torneo_nombre)}${p.fase !== 'grupos' ? ' · ' + e(FASES[p.fase]) : ''}${p.lugar ? ' · ' + e(p.lugar) : ''}</span>
+<div class="arb-meta"><a href="/panel/arbitrar/" aria-label="Volver">‹ Partidos</a><span>${iconoDeporte(p.disciplina, p.rama, 's')} ${e(p.nivel || p.torneo_nombre)}${p.fase !== 'grupos' ? ' · ' + e(FASES[p.fase]) : ''}${p.lugar ? ' · ' + e(p.lugar) : ''}</span>
 <button type="button" class="arb-mas" id="arb-mas" aria-label="Más acciones"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div>
 <div class="arb-marcador">
 <b class="arb-equipo">${e(p.local_nombre)}</b>
@@ -533,7 +533,7 @@ export function vistaDia({ yo, dia, partidos, empatesPor, anterior, siguiente, a
     const resultado = p.estado !== 'finalizado' ? '' : p.ganador === 'empate' ? `${l} y ${v} empataron` : `Ganó ${p.ganador === 'visita' ? v : l}${p.marcador ? ` · ${p.goles_local}–${p.goles_visita}` : ''}`;
     return `<article class="rc" data-id="${p.id}" data-estado="${e(p.estado)}" data-ganador="${e(p.ganador || '')}" data-cancha="${e(p.lugar || '')}" data-fase="${e(p.fase)}"
 data-local="${e(l)}" data-visita="${e(v)}" data-gl="${p.goles_local}" data-gv="${p.goles_visita}" data-marcador="${p.marcador ? 1 : 0}" data-empate="${empate ? 1 : 0}">
-<div class="rc-cab"><span><b>${e(p.hora || '')}</b> · ${e(p.lugar || 'Sin cancha')}</span><span>${e(p.torneo_nombre.replace(' · ', ' · '))}${p.fase !== 'grupos' ? ' · ' + e(FASES[p.fase]) : ''}</span></div>
+<div class="rc-cab"><span>${iconoDeporte(p.disciplina, p.rama, 's')}<b>${e(p.hora || '')}</b> · ${e(p.lugar || 'Sin cancha')}</span><span>${e(p.torneo_nombre.replace(' · ', ' · '))}${p.fase !== 'grupos' ? ' · ' + e(FASES[p.fase]) : ''}</span></div>
 ${listo ? `<form method="post" class="rc-botones${empate ? ' con-empate' : ''}">
 <input type="hidden" name="accion" value="ganador"><input type="hidden" name="partido" value="${p.id}">
 <button name="valor" value="local"${p.ganador === 'local' ? ' aria-pressed="true"' : ''}>${e(l)}</button>

@@ -1,7 +1,7 @@
 // Páginas públicas: portada, fixture, posiciones, equipos, partido, en vivo, modo TV.
 import { e, fechaCorta, hoyEcuador, ahoraEcuador } from '../util.js';
 import { pagina, escudo, filaPartido, tarjetaPartido, centroMarcador, etiquetaEstado, vacio, nombreLocal, nombreVisita, cuando, soloGanador } from './base.js';
-import { simbolo } from './logo.js';
+import { simbolo, iconoDeporte } from './logo.js';
 import { disciplina, DISCIPLINAS, FASES, EN_JUEGO, segundosReloj, porGrupo } from '../datos.js';
 import { textoOrden, CAPITULOS, EN_CANCHA, CATEGORIAS } from '../reglamento.js';
 
@@ -263,7 +263,7 @@ export function vistaPartido({ estado, p, jugadoresLocal, jugadoresVisita, enViv
   const cuerpo = `<div class="partido" data-partido="${p.id}">
 <section class="partido-heroe">
 <div class="contenedor">
-<div class="ph-arriba"><span data-estado>${etiquetaEstado(p)}</span><span>${e(p.competencia || d.nombre)} · ${e(p.nivel || p.torneo_nombre)}${p.lugar ? ' · ' + e(p.lugar) : ''}${p.fase !== 'grupos' ? ' · ' + e(FASES[p.fase]) : p.jornada ? ' · Jornada ' + p.jornada : ''}</span></div>
+<div class="ph-arriba"><span data-estado>${etiquetaEstado(p)}</span><span>${iconoDeporte(p.disciplina, p.rama, 'm')} ${e(p.competencia || d.nombre)} · ${e(p.nivel || p.torneo_nombre)}${p.lugar ? ' · ' + e(p.lugar) : ''}${p.fase !== 'grupos' ? ' · ' + e(FASES[p.fase]) : p.jornada ? ' · Jornada ' + p.jornada : ''}</span></div>
 <div class="marcador-grande marcador-partido">
 <a class="mg-equipo" href="${p.local_id ? `/equipos/${p.local_id}/` : '#'}">${escudo(p.local_nombre, p.local_sigla, p.local_color, 'xl')}<b>${e(nombreLocal(p))}</b></a>
 <div class="mg-centro"><span class="mg-goles" id="marcador">${p.estado === 'programado' ? `<small>${e(cuando(p))}</small>` : soloGanador(p) ? `<small>${p.ganador === 'empate' ? 'EMPATE' : 'GANÓ ' + e((p.ganador === 'local' ? nombreLocal(p) : nombreVisita(p)).toUpperCase())}</small>` : `${p.goles_local} <i>–</i> ${p.goles_visita}`}</span><span id="reloj" class="reloj"></span><span id="periodo" class="periodo"></span></div>
@@ -331,7 +331,7 @@ export function vistaTv({ enJuego, proximos, resultados }) {
   const cuerpo = `<div class="tv">
 <header class="tv-cabeza"><span class="logo-tv">${simbolo(64)}<span><small>LA LIGA</small>LEV</span></span><span class="tv-hora" id="tv-hora"></span></header>
 ${enJuego.length ? `<div class="tv-grilla tv-${Math.min(enJuego.length, 4)}">${enJuego.slice(0, 4).map((p) => `<div class="tv-partido">
-<div class="tv-info">${etiquetaEstado(p)} <span>${e(p.competencia || disciplina(p).nombre)} · ${e(p.nivel || p.torneo_nombre)}${p.lugar ? ' · ' + e(p.lugar) : ''}</span></div>
+<div class="tv-info">${etiquetaEstado(p)} <span>${iconoDeporte(p.disciplina, p.rama, 'l')} ${e(p.competencia || disciplina(p).nombre)} · ${e(p.nivel || p.torneo_nombre)}${p.lugar ? ' · ' + e(p.lugar) : ''}</span></div>
 <div class="tv-marcador"><div>${escudo(p.local_nombre, p.local_sigla, p.local_color, 'xl')}<b>${e(nombreLocal(p))}</b></div><span class="tv-goles" data-marcador="${p.id}">${p.goles_local} – ${p.goles_visita}</span><div>${escudo(p.visita_nombre, p.visita_sigla, p.visita_color, 'xl')}<b>${e(nombreVisita(p))}</b></div></div>
 <div class="tv-reloj">${reloj(p, 'reloj')}</div></div>`).join('')}</div>`
     : `<div class="tv-sin"><h1>PRÓXIMOS PARTIDOS</h1>${proximos.slice(0, 5).map((p) => `<div class="tv-fila"><span>${e(cuando(p))}</span><b>${e(nombreLocal(p))} vs ${e(nombreVisita(p))}</b><span>${e(p.lugar || '')}</span></div>`).join('') || '<p>Sin partidos programados.</p>'}</div>`}

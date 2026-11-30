@@ -1,4 +1,5 @@
 // Rutas públicas: arman los datos y llaman a las vistas.
+import { iconoDeporte } from './vistas/logo.js';
 import { uno, todos } from './db.js';
 import { html, json, error, hoyEcuador, ahoraEcuador, e } from './util.js';
 import {
@@ -7,7 +8,7 @@ import {
   disciplina, segundosReloj,
 } from './datos.js';
 
-const SELECT_LISTA = `SELECT p.*, t.nombre AS torneo_nombre, t.slug AS torneo_slug, t.disciplina, t.nivel, t.competencia,
+const SELECT_LISTA = `SELECT p.*, t.nombre AS torneo_nombre, t.slug AS torneo_slug, t.disciplina, t.nivel, t.competencia, t.rama,
     l.nombre AS local_nombre, l.sigla AS local_sigla, l.color AS local_color,
     v.nombre AS visita_nombre, v.sigla AS visita_sigla, v.color AS visita_color
   FROM partidos p JOIN torneos t ON t.id = p.torneo_id
@@ -221,6 +222,7 @@ export async function apiPublica(request, env, url, ctx) {
         ORDER BY p.estado IN ('en_vivo','entretiempo') DESC, p.dia IS NULL, p.dia, p.hora LIMIT 1`, q.id);
       items.push({
         equipo: q.id, competencia: torneo.competencia || disciplina(torneo).nombre, nivel: torneo.nivel, slug: torneo.slug,
+        icono: iconoDeporte(torneo.disciplina, torneo.rama, 's'),
         puesto: fila && fila.pj ? fila.pos : null, puntos: fila ? fila.pts : 0, grupo: fila?.grupo || '',
         proximo: proximo ? {
           id: proximo.id, rival: proximo.local_id === q.id ? (proximo.visita_nombre || proximo.etiqueta_visita) : (proximo.local_nombre || proximo.etiqueta_local),

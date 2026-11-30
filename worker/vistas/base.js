@@ -1,7 +1,7 @@
 // Plantilla común: cabecera, pie y piezas que se repiten (escudos, tarjetas de partido).
 import { e, fechaCorta } from '../util.js';
 import { ESTADOS, FASES, disciplina } from '../datos.js';
-import { simbolo } from './logo.js';
+import { simbolo, iconoDeporte } from './logo.js';
 
 export const NOMBRE = 'La Liga Lev';
 
@@ -124,7 +124,7 @@ export function filaPartido(p, { mostrarTorneo = false } = {}) {
 <span class="fp-equipo fp-local${gano === 'local' ? ' fp-gano' : ''}">${e(nombreLocal(p))}${escudo(p.local_nombre, p.local_sigla, p.local_color, 's')}</span>
 ${centroMarcador(p)}
 <span class="fp-equipo${gano === 'visita' ? ' fp-gano' : ''}">${escudo(p.visita_nombre, p.visita_sigla, p.visita_color, 's')}${e(nombreVisita(p))}</span>
-<span class="fp-info">${p.estado === 'en_vivo' ? '<span class="punto-vivo" aria-hidden="true"></span>' : ''}${info}</span>
+<span class="fp-info">${iconoDeporte(p.disciplina, p.rama, 's')}${p.estado === 'en_vivo' ? '<span class="punto-vivo" aria-hidden="true"></span>' : ''}${info}</span>
 </a>`;
 }
 
@@ -134,7 +134,7 @@ export function tarjetaPartido(p) {
 <span class="tp-arriba"><span>${e(cuando(p))}</span><span>${e(p.lugar || '')}</span></span>
 <span class="tp-equipo">${escudo(p.local_nombre, p.local_sigla, p.local_color, 's')}${e(nombreLocal(p))}</span>
 <span class="tp-equipo">${escudo(p.visita_nombre, p.visita_sigla, p.visita_color, 's')}${e(nombreVisita(p))}</span>
-<span class="tp-torneo">${e(p.competencia || disciplina(p).nombre)} · ${e(p.nivel || p.torneo_nombre)}</span>
+<span class="tp-torneo">${iconoDeporte(p.disciplina, p.rama, 's')}${e(p.competencia || disciplina(p).nombre)} · ${e(p.nivel || p.torneo_nombre)}</span>
 </a>`;
 }
 

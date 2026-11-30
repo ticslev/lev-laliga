@@ -4,6 +4,7 @@ import { panelPagina, campo, opciones } from './panel.js';
 import { ROLES } from '../auth.js';
 import { FASES } from '../datos.js';
 import { llevaVocal } from '../reglamento.js';
+import { iconoDeporte } from './logo.js';
 
 const nombrePartido = (p) => `${p.local_nombre || p.etiqueta_local || '?'} vs ${p.visita_nombre || p.etiqueta_visita || '?'}`;
 const cuandoPartido = (p) => (p.fecha ? fechaCorta(p.fecha) : p.dia ? `Día de juego ${p.dia}${p.hora ? ' · ' + p.hora : ''}` : 'Sin fecha');
@@ -24,7 +25,7 @@ ${sig ? `<a href="/panel/asignar/?dia=${sig.numero}">Día ${sig.numero} ›</a>`
 <form method="post" class="caja formulario">
 <input type="hidden" name="dia" value="${dia.numero}">
 ${partidos.map((p) => `<div class="asig-fila">
-<div class="asig-partido"><b>${e(nombrePartido(p))}</b><small>${e(p.hora || '')} · ${e(p.lugar || 'Sin cancha')} · ${e(p.torneo_nombre)}${p.fase !== 'grupos' ? ' · ' + e(FASES[p.fase]) : ''}</small></div>
+<div class="asig-partido">${iconoDeporte(p.disciplina, p.rama, 'm')}<b>${e(nombrePartido(p))}</b><small>${e(p.hora || '')} · ${e(p.lugar || 'Sin cancha')} · ${e(p.torneo_nombre)}${p.fase !== 'grupos' ? ' · ' + e(FASES[p.fase]) : ''}</small></div>
 <label class="campo"><span>Árbitro</span><select name="a_${p.id}">${lista(p.arbitro_email, false)}</select></label>
 ${llevaVocal(p) ? `<label class="campo"><span>Vocal</span><select name="v_${p.id}">${lista(p.vocal_email, true)}</select></label>` : `<input type="hidden" name="v_${p.id}" value="${e(p.vocal_email || '')}"><p class="nota-panel asig-sin">Sin vocal: lo registra el árbitro</p>`}
 </div>`).join('') || '<p class="vacio-panel">Este día no tiene partidos.</p>'}
