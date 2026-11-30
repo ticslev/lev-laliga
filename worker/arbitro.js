@@ -42,7 +42,9 @@ export async function quedarComo(db, yo, p, tomar = false) {
   return papel;
 }
 
-const TIPOS_EVENTO = new Set(['gol', 'amarilla', 'roja', 'cambio', 'nota', 'falta', 'tecnica', 'descalificante', 'lesion', 'conducta', 'barras']);
+// Estadísticas por equipo (sin jugador): no salen en el minuto a minuto ni cuentan para el fair play.
+export const TIPOS_ESTADISTICA = ['est_arco', 'est_fuera', 'est_esquina', 'est_falta', 'est_atajada', 'est_rebote', 'est_robo'];
+const TIPOS_EVENTO = new Set(['gol', 'amarilla', 'roja', 'cambio', 'nota', 'falta', 'tecnica', 'descalificante', 'lesion', 'conducta', 'barras', ...TIPOS_ESTADISTICA]);
 const SIN_EQUIPO = new Set(['nota', 'conducta', 'lesion']);
 // Registros que el árbitro y el vocal pueden marcar los dos: se revisa si son el mismo.
 const DUPLICABLES = new Set(['gol', 'amarilla', 'roja', 'falta', 'tecnica', 'descalificante']);
@@ -218,7 +220,7 @@ export async function accionArbitro(request, env, ctx, yo, partidoId) {
         return jugadorDeAlumno(db, alumnoId, equipoDelAlumno);
       };
       const eqJ = tipo === 'cambio' ? equipo : equipoJugador;
-      const jugador = !eqJ ? null : datos.alumno ? await desdeAlumno(datos.alumno, eqJ) : await validarJugador(datos.jugador, eqJ);
+      const jugador = !eqJ || tipo.startsWith('est_') ? null : datos.alumno ? await desdeAlumno(datos.alumno, eqJ) : await validarJugador(datos.jugador, eqJ);
       const jugador2 = tipo === 'cambio' ? (datos.alumno2 ? await desdeAlumno(datos.alumno2, equipo) : await validarJugador(datos.jugador2, equipo)) : null;
       if (jugador === undefined || jugador2 === undefined) return error('Ese jugador no es de este equipo.');
       const d = disciplina(p);

@@ -94,5 +94,114 @@
     return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
   }
 
-  window.LigaEventos = { fila: fila, describir: describir, reloj: reloj, PERIODO: PERIODO, crear: crear };
+  // ---------- Estadísticas por equipo ----------
+  // Cada fila: título y cómo contar un registro. Los goles cuentan solos como remate al arco.
+  function esEstadistica(ev) { return String(ev.tipo || '').indexOf('est_') === 0; }
+  function golPropio(ev) { return ev.tipo === 'gol' && ev.detalle !== 'autogol'; }
+  var FILAS = {
+    futbol: [
+      { titulo: 'Goles', cuenta: function (ev) { return ev.tipo === 'gol' ? 1 : 0; } },
+      { titulo: 'Remates al arco', cuenta: function (ev) { return ev.tipo === 'est_arco' || golPropio(ev) ? 1 : 0; } },
+      { titulo: 'Remates afuera', cuenta: function (ev) { return ev.tipo === 'est_fuera' ? 1 : 0; } },
+      { titulo: 'Tiros de esquina', cuenta: function (ev) { return ev.tipo === 'est_esquina' ? 1 : 0; } },
+      { titulo: 'Faltas', cuenta: function (ev) { return ev.tipo === 'est_falta' ? 1 : 0; } },
+      { titulo: 'Atajadas', cuenta: function (ev) { return ev.tipo === 'est_atajada' ? 1 : 0; } },
+      { titulo: 'Tarjetas amarillas', cuenta: function (ev) { return ev.tipo === 'amarilla' ? 1 : 0; } },
+      { titulo: 'Tarjetas rojas', cuenta: function (ev) { return ev.tipo === 'roja' ? 1 : 0; }, siHay: true },
+    ],
+    basquet: [
+      { titulo: 'Puntos', cuenta: function (ev) { return ev.tipo === 'gol' ? ev.valor || 1 : 0; } },
+      { titulo: 'Dobles', cuenta: function (ev) { return ev.tipo === 'gol' && ev.valor === 2 ? 1 : 0; } },
+      { titulo: 'Triples', cuenta: function (ev) { return ev.tipo === 'gol' && ev.valor === 3 ? 1 : 0; } },
+      { titulo: 'Tiros libres', cuenta: function (ev) { return ev.tipo === 'gol' && ev.valor === 1 ? 1 : 0; } },
+      { titulo: 'Faltas', cuenta: function (ev) { return ev.tipo === 'falta' || ev.tipo === 'tecnica' || ev.tipo === 'descalificante' ? 1 : 0; } },
+      { titulo: 'Rebotes', cuenta: function (ev) { return ev.tipo === 'est_rebote' ? 1 : 0; }, siHay: true },
+      { titulo: 'Robos', cuenta: function (ev) { return ev.tipo === 'est_robo' ? 1 : 0; }, siHay: true },
+    ],
+  };
+  FILAS.futsal = FILAS.futbol;
+
+  // periodo: número del tiempo, o null para todo el partido. Devuelve [{ titulo, l, v }].
+  function estadisticas(eventos, p, periodo) {
+    var filas = FILAS[p.torneo.disciplina];
+    if (!filas) return [];
+    var lista = eventos.filter(function (ev) { return !ev.duplicadoDe && (periodo == null || (ev.periodo || 1) === periodo); });
+    return filas.map(function (f) {
+      var l = 0, v = 0;
+      lista.forEach(function (ev) {
+        var n = f.cuenta(ev);
+        if (!n) return;
+        if (ev.equipoId === p.local.id) l += n; else if (ev.equipoId === p.visita.id) v += n;
+      });
+      return { titulo: f.titulo, l: l, v: v, siHay: f.siHay };
+    }).filter(function (f) { return !f.siHay || f.l || f.v; });
+  }
+  function hayEstadisticas(eventos) { return eventos.some(esEstadistica); }
+
+  // Tiempos ya terminados: al final del partido, todos; en el descanso, hasta el actual; jugando, los anteriores.
+  function tiemposCerrados(p) {
+    if (p.estado === 'finalizado') return p.periodo || 0;
+    if (p.estado === 'entretiempo') return p.periodo || 0;
+    if (p.estado === 'en_vivo') return Math.max(0, (p.periodo || 1) - 1);
+    return 0;
+  }
+
+  // Dibuja el resumen con barras y pestañas (1.er tiempo, 2.º tiempo… y Partido al final).
+  function pintarEstadisticas(caja, estado, elegido) {
+    var p = estado.partido;
+    var cerrados = tiemposCerrados(p);
+    caja.textContent = '';
+    if (!cerrados || !hayEstadisticas(estado.eventos) || !FILAS[p.torneo.disciplina]) { caja.hidden = true; return elegido; }
+    caja.hidden = false;
+    var nombre = PERIODO[p.torneo.disciplina] || 'tiempo';
+    var pestanas = [];
+    for (var i = 1; i <= cerrados; i++) pestanas.push({ clave: i, texto: i + (i === 1 ? '.er ' : '.º ') + nombre });
+    if (p.estado === 'finalizado') pestanas.push({ clave: 'p', texto: 'Partido' });
+    var claves = pestanas.map(function (x) { return x.clave; });
+    if (claves.indexOf(elegido) < 0) elegido = claves[claves.length - 1];
+    var cab = crear('div', 'est-cab');
+    cab.appendChild(crear('h2', 'titulo-panel', 'ESTADÍSTICAS'));
+    cab.appendChild(crear('span', 'est-fuente', p.estado === 'finalizado' ? 'Final del partido' : 'Fin del ' + cerrados + (cerrados === 1 ? '.er ' : '.º ') + nombre));
+    caja.appendChild(cab);
+    var tabs = crear('div', 'est-pestanas');
+    tabs.setAttribute('role', 'group');
+    tabs.setAttribute('aria-label', 'Periodo');
+    pestanas.forEach(function (x) {
+      var b = crear('button', '', x.texto);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(x.clave === elegido));
+      b.addEventListener('click', function () { caja.dataset.elegido = String(x.clave); pintarEstadisticas(caja, estado, x.clave); });
+      tabs.appendChild(b);
+    });
+    caja.appendChild(tabs);
+    var nombres = crear('div', 'est-equipos');
+    nombres.appendChild(crear('b', '', p.local.nombre));
+    nombres.appendChild(crear('b', '', p.visita.nombre));
+    caja.appendChild(nombres);
+    estadisticas(estado.eventos, p, elegido === 'p' ? null : elegido).forEach(function (f) {
+      var m = Math.max(f.l, f.v, 1);
+      var fila = crear('div', 'est-fila');
+      var cab2 = crear('div', 'est-fila-cab');
+      cab2.appendChild(crear('b', f.l >= f.v ? '' : 'menor', String(f.l)));
+      cab2.appendChild(crear('span', '', f.titulo));
+      cab2.appendChild(crear('b', f.v >= f.l ? '' : 'menor', String(f.v)));
+      fila.appendChild(cab2);
+      var barras = crear('div', 'est-barras');
+      ['l', 'v'].forEach(function (lado) {
+        var pista = crear('div', 'est-pista est-' + lado);
+        var lleno = crear('div', 'est-lleno');
+        lleno.style.width = Math.round(100 * f[lado] / m) + '%';
+        pista.appendChild(lleno);
+        barras.appendChild(pista);
+      });
+      fila.appendChild(barras);
+      caja.appendChild(fila);
+    });
+    return elegido;
+  }
+
+  window.LigaEventos = {
+    fila: fila, describir: describir, reloj: reloj, PERIODO: PERIODO, crear: crear,
+    esEstadistica: esEstadistica, estadisticas: estadisticas, pintarEstadisticas: pintarEstadisticas, BALON: BALON,
+  };
 })();

@@ -232,8 +232,22 @@ export async function datosHoja(db, p, torneo) {
     .reduce((s, ev) => s + (ev.tipo === 'amarilla' || ev.tipo === 'tecnica' ? 1 : ev.tipo === 'roja' || ev.tipo === 'descalificante' ? 3 : 0), 0);
   const novedades = eventos.filter((ev) => ['amarilla', 'roja', 'tecnica', 'descalificante', 'lesion', 'conducta', 'barras', 'nota'].includes(ev.tipo) || (ev.tipo === 'fin' && ev.decision));
   const barras = eventos.filter((ev) => ev.tipo === 'barras');
+  // Estadísticas por equipo y tiempo (solo si alguien las llevó). Cada gol cuenta como remate al arco.
+  const FILAS_EST = torneo.disciplina === 'basquet'
+    ? [['Rebotes', (ev) => ev.tipo === 'est_rebote'], ['Robos', (ev) => ev.tipo === 'est_robo']]
+    : [['Remates al arco', (ev) => ev.tipo === 'est_arco' || (ev.tipo === 'gol' && ev.detalle !== 'autogol')], ['Remates afuera', (ev) => ev.tipo === 'est_fuera'],
+      ['Tiros de esquina', (ev) => ev.tipo === 'est_esquina'], ['Faltas', (ev) => ev.tipo === 'est_falta'], ['Atajadas', (ev) => ev.tipo === 'est_atajada']];
+  const validos = eventos.filter((ev) => !ev.duplicadoDe);
+  const cuenta = (prueba, equipoId, periodo) => validos.filter((ev) => ev.equipoId === equipoId && prueba(ev) && (periodo == null || (ev.periodo || 1) === periodo)).length;
+  const estadisticas = validos.some((ev) => String(ev.tipo).startsWith('est_'))
+    ? FILAS_EST.map(([titulo, prueba]) => ({
+      titulo,
+      local: [...Array.from({ length: periodos }, (_, i) => cuenta(prueba, p.local_id, i + 1)), cuenta(prueba, p.local_id, null)],
+      visita: [...Array.from({ length: periodos }, (_, i) => cuenta(prueba, p.visita_id, i + 1)), cuenta(prueba, p.visita_id, null)],
+    }))
+    : [];
   return {
-    p, torneo, d, estado, eventos, novedades, arbitro, vocal, sanciones, fp,
+    p, torneo, d, estado, eventos, novedades, arbitro, vocal, sanciones, fp, estadisticas,
     nominas: { local: nominaLocal, visita: nominaVisita },
     marcador: {
       periodos, regulares: torneo.periodos,

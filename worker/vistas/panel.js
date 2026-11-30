@@ -424,6 +424,16 @@ export function vistaArbitro({ yo, datos }) {
 <button type="button" class="arb-reloj-boton" id="arb-reloj-boton"><b id="arb-reloj">00:00</b><span id="arb-reloj-texto"></span></button>
 <p class="arb-conexion" id="arb-conexion" role="status"></p>
 </header>
+${['futbol', 'futsal', 'basquet'].includes(p.disciplina) ? `<div class="arb-pestanas" role="group" aria-label="Vista">
+<button type="button" id="arb-ver-registro" aria-pressed="true">Registro</button>
+<button type="button" id="arb-ver-est" aria-pressed="false">Estadísticas</button>
+</div>
+<section class="arb-est" id="arb-est" hidden>
+<div class="arb-est-grilla" id="arb-est-grilla"></div>
+<p class="arb-est-nota">${p.disciplina === 'basquet' ? 'Puntos, triples y faltas salen solos de lo que se anota en Registro. Aquí, si alguien los lleva: rebotes y robos.' : 'Un toque suma 1 al equipo. Cada gol cuenta solo como remate al arco.'}${llevaVocal(p) ? ' Las lleva el vocal.' : ' En este nivel son opcionales: las puede llevar cualquier usuario registrado desde su celular.'}</p>
+<button type="button" class="arb-est-deshacer" id="arb-est-deshacer" disabled>Deshacer</button>
+</section>` : ''}
+<div class="arb-registro" id="arb-registro">
 <div class="arb-equipos">
 ${['local', 'visita'].map((lado) => `<section class="arb-lado arb-${lado}">
 <h2 class="arb-lado-nombre c-${e(lado === 'local' ? p.local_color : p.visita_color)}">${e(lado === 'local' ? p.local_nombre : p.visita_nombre)}</h2>
@@ -439,6 +449,7 @@ ${d.faltas ? `<button type="button" class="arb-falta" data-tipo="falta" data-lad
 <div class="arb-sugeridos" id="arb-sugeridos"></div>
 </div>
 <p class="arb-ultimo" id="arb-ultimo"></p>
+</div>
 <footer class="arb-pie">
 ${d.botones[0].sinJugador ? '<span></span>' : '<button type="button" id="arb-cambio">Cambio</button>'}
 <button type="button" id="arb-novedad">Novedad</button>

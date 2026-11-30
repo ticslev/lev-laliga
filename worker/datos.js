@@ -116,7 +116,7 @@ export async function partido(db, id) {
 }
 
 export async function eventosDe(db, partidoId) {
-  return todos(db, `SELECT ev.*, j.nombre AS jugador, j.dorsal, j2.nombre AS jugador2, eq.nombre AS equipo, eq.sigla
+  return todos(db, `SELECT ev.*, j.nombre AS jugador, j.dorsal, j.alumno_id AS alumno_id, j2.nombre AS jugador2, eq.nombre AS equipo, eq.sigla
     FROM eventos ev
     LEFT JOIN jugadores j ON j.id = ev.jugador_id
     LEFT JOIN jugadores j2 ON j2.id = ev.jugador2_id
@@ -186,7 +186,7 @@ export function paraPublico(estado) {
   if (!estado) return estado;
   return {
     ...estado,
-    eventos: estado.eventos.filter((ev) => !TIPOS_INTERNOS.has(ev.tipo)).map((ev) => ({ ...ev, decision: undefined, duplicadoDe: undefined, origen: undefined })),
+    eventos: estado.eventos.filter((ev) => !TIPOS_INTERNOS.has(ev.tipo)).map((ev) => ({ ...ev, decision: undefined, duplicadoDe: undefined, origen: undefined, alumnoId: undefined })),
   };
 }
 
@@ -216,7 +216,7 @@ export async function estadoPartido(db, id, { completo = false } = {}) {
     },
     eventos: eventos.map((ev) => ({
       id: ev.id, tipo: ev.tipo, equipoId: ev.equipo_id, equipo: ev.equipo, sigla: ev.sigla, valor: ev.valor,
-      minuto: ev.minuto, periodo: ev.periodo, jugador: ev.jugador, dorsal: ev.dorsal, jugador2: ev.jugador2, detalle: ev.detalle, clienteId: ev.cliente_id, jugadorId: ev.jugador_id,
+      minuto: ev.minuto, periodo: ev.periodo, jugador: ev.jugador, dorsal: ev.dorsal, jugador2: ev.jugador2, detalle: ev.detalle, clienteId: ev.cliente_id, jugadorId: ev.jugador_id, alumnoId: ev.alumno_id || null,
       decision: ev.decision, duplicadoDe: ev.duplicado_de, origen: ev.autor && p.vocal_email && ev.autor === p.vocal_email ? 'vocal' : ev.autor && p.arbitro_email && ev.autor === p.arbitro_email ? 'arbitro' : 'panel',
     })),
   };

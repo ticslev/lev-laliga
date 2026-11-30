@@ -294,6 +294,7 @@ export function vistaPartido({ estado, p, jugadoresLocal, jugadoresVisita, alumn
 <div class="avisos-goles" data-avisos data-local="${p.local_id || ''}" data-visita="${p.visita_id || ''}" hidden>
 <button type="button" class="boton boton-borde boton-aviso" id="boton-avisos"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4"/></svg><span>Avisarme los goles de mi curso</span></button>
 </div>
+${p.estado !== 'finalizado' && p.estado !== 'suspendido' ? `<div class="sonido-goles"><button type="button" class="boton boton-borde boton-aviso boton-sonido" id="sonido-gol" aria-pressed="false" hidden><svg class="ic-son" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path class="son-on" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="son-off" d="m17 9 5 6M22 9l-5 6"/></svg><span>Activar sonido de gol</span></button></div>` : ''}
 </div>
 </section>
 <div class="contenedor seccion partido-cuerpo">
@@ -302,6 +303,7 @@ export function vistaPartido({ estado, p, jugadoresLocal, jugadoresVisita, alumn
 ${despues ? `<a class="despues" href="/partido/${despues.id}/">Después en ${e(p.lugar)}: <b>${e(nombreLocal(despues))} vs ${e(nombreVisita(despues))}</b> · ${e(despues.hora || despues.fecha.slice(11, 16))}</a>` : ''}
 <noscript><p class="nota">Activa JavaScript para ver el relato en vivo.</p></noscript>
 </section>
+<section class="panel-oscuro est" id="estadisticas" aria-live="polite" hidden></section>
 ${seccionAlumnos || (jugadoresLocal.length || jugadoresVisita.length ? `<section class="panel-oscuro"><h2 class="titulo-panel">CONVOCADOS</h2><div class="alineaciones">${alineacion(nombreLocal(p), jugadoresLocal, p.local_color)}${alineacion(nombreVisita(p), jugadoresVisita, p.visita_color)}</div></section>` : '')}
 </div>
 <div class="festejo" id="festejo" hidden><div class="festejo-caja"><span class="festejo-texto" id="festejo-texto">¡GOL!</span><span class="festejo-equipo" id="festejo-equipo"></span></div></div>

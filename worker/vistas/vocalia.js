@@ -156,7 +156,7 @@ export function textoNovedad(ev) {
 
 // ---------- Hoja oficial para imprimir (Anexo 1) ----------
 
-export function vistaHoja({ p, torneo, d, marcador, novedades, nominas, firmas, arbitro, vocal, barras, roles = FIRMAS }) {
+export function vistaHoja({ p, torneo, d, marcador, novedades, nominas, firmas, arbitro, vocal, barras, estadisticas = [], roles = FIRMAS }) {
   const filas = (lista) => Array.from({ length: MAX_NOMINA }, (_, i) => {
     const j = lista[i];
     return `<tr><td class="c">${i + 1}</td><td>${j ? e(j.nombre) : ''}</td><td class="c">${j?.camiseta ?? ''}</td><td class="c">${j ? (d.faltas ? j.faltas : `${j.amarillas ? 'A' + (j.amarillas > 1 ? '×' + j.amarillas : '') : ''}${j.rojas ? ' R' : ''}`) : ''}</td><td class="c">${j && j.puntos ? j.puntos : ''}</td><td class="c">${j && j.cambios ? '✓' : ''}</td></tr>`;
@@ -200,6 +200,11 @@ ${[['A', p.local_nombre, marcador.local, p.penales_local, p.goles_local, marcado
     ['B', p.visita_nombre, marcador.visita, p.penales_visita, p.goles_visita, marcador.puntosVisita, 'visita', marcador.lesionesVisita, marcador.disciplinaVisita]]
     .map(([letra, nombre, por, pen, fin, pts, lado, les, fp], i) => `<tr><td>Equipo ${letra} · ${e(nombre)}</td>${por.map((x) => `<td class="c">${x}</td>`).join('')}<td class="c">${pen ?? '—'}</td><td class="c"><b>${fin}</b></td><td class="c">${pts ?? '—'}</td>${i === 0 ? `<td class="c" rowspan="2"><b>${e(marcador.ganador)}</b></td>` : ''}<td class="c">${p.incomparecencia === lado || p.incomparecencia === 'ambos' ? 'Sí' : 'No'}</td><td class="c">${p.estado === 'suspendido' ? 'Sí' : 'No'}</td><td class="c">${les}</td><td class="c">${fp}</td></tr>`).join('')}
 </table>
+${estadisticas && estadisticas.length ? `<table class="ho-tabla ho-est">
+<tr><th rowspan="2">Estadísticas</th><th class="c" colspan="${cols.length + 1}">Equipo A · ${e(p.local_nombre)}</th><th class="c" colspan="${cols.length + 1}">Equipo B · ${e(p.visita_nombre)}</th></tr>
+<tr>${[0, 1].map(() => cols.map((i) => `<th class="c">${i < marcador.regulares ? `${i + 1}.${i ? 'º' : 'er'} T` : 'Prórr.'}</th>`).join('') + '<th class="c">Total</th>').join('')}</tr>
+${estadisticas.map((f) => `<tr><td>${e(f.titulo)}</td>${f.local.map((x, i) => `<td class="c">${i === f.local.length - 1 ? `<b>${x}</b>` : x}</td>`).join('')}${f.visita.map((x, i) => `<td class="c">${i === f.visita.length - 1 ? `<b>${x}</b>` : x}</td>`).join('')}</tr>`).join('')}
+</table>` : ''}
 <table class="ho-tabla">
 <tr><th class="ho-min">Minuto</th><th>Equipo</th><th>Estudiante / persona</th><th>Novedad: tarjeta, falta, lesión o conducta</th><th>Decisión del árbitro</th><th>Seguimiento</th></tr>
 ${novedades.length ? novedades.map((ev) => `<tr><td>${ev.minuto ?? ''}'</td><td>${e(ev.equipo || '')}</td><td>${e(ev.jugador || '')}</td><td>${e(textoNovedad({ ...ev, jugador: null, equipo: null }))}</td><td>${e(ev.decision || '')}</td><td>${ev.tipo === 'roja' || ev.tipo === 'descalificante' ? 'Comité (Art. 36)' : ev.tipo === 'lesion' ? 'Protocolo de atención (Art. 17)' : ev.tipo === 'barras' ? 'Art. 35' : ''}</td></tr>`).join('') : '<tr><td colspan="6" class="c">Sin novedades</td></tr>'}

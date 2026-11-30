@@ -1,5 +1,6 @@
 // La Liga Lev — panel del árbitro "con una mano".
-// - El gol (o la tarjeta) se registra al primer toque; quién fue se elige después y es opcional.
+// - El gol (o la tarjeta) se registra al primer toque y se abre de una la nómina para elegir quién fue (o «Elegir después»).
+// - Pestaña Estadísticas: contadores por equipo (remates, esquinas, faltas, atajadas; rebotes y robos en básquet).
 // - Cada toque se guarda primero en el celular (cola) y se envía en orden; sin señal, se reintenta solo.
 // - El reloj se pausa tocándolo. "Deshacer" siempre visible y dice qué deshace.
 (function () {
@@ -36,9 +37,9 @@
     cola.forEach(function (a) {
       if (a.accion === 'evento') {
         if (a.tipo === 'gol') { if (a.equipo === p.local.id) p.golesLocal += a.valor || 1; else p.golesVisita += a.valor || 1; }
-        eventos.unshift({ tipo: a.tipo, equipoId: a.equipo, equipo: nombreLado(ladoDe(a.equipo)), valor: a.valor || 1, minuto: a.minuto, jugador: a.nombreJugador, jugador2: a.nombreJugador2, detalle: a.detalle, periodo: p.periodo, clienteId: a.clienteId, pendiente: true });
+        eventos.unshift({ tipo: a.tipo, equipoId: a.equipo, equipo: nombreLado(ladoDe(a.equipo)), valor: a.valor || 1, minuto: a.minuto, jugador: a.nombreJugador, jugadorId: a.jugador, alumnoId: a.alumno, jugador2: a.nombreJugador2, detalle: a.detalle, periodo: p.periodo, clienteId: a.clienteId, pendiente: true });
       } else if (a.accion === 'asignar') {
-        eventos.forEach(function (ev) { if (ev.clienteId === a.objetivo) ev.jugador = a.nombreJugador; });
+        eventos.forEach(function (ev) { if (ev.clienteId === a.objetivo) { ev.jugador = a.nombreJugador; ev.jugadorId = a.jugador; ev.alumnoId = a.alumno; } });
       } else if (a.accion === 'anular') {
         var anulado = eventos.find(function (ev) { return ev.id === a.evento; });
         if (anulado && anulado.tipo === 'gol') { if (anulado.equipoId === p.local.id) p.golesLocal -= anulado.valor; else p.golesVisita -= anulado.valor; }
@@ -122,7 +123,7 @@
     botonDeshacer.disabled = !activo || !deshacible;
     botonDeshacer.textContent = deshacible ? 'Deshacer ' + (NOMBRES_TIPO[deshacible.tipo] || deshacible.tipo) : 'Deshacer';
 
-    var ultimo = v.eventos[0];
+    var ultimo = v.eventos.filter(function (ev) { return !L.esEstadistica(ev); })[0];
     $('arb-ultimo').textContent = ultimo
       ? 'Último: ' + (ultimo.minuto != null ? ultimo.minuto + "' · " : '') + L.describir(ultimo, p.torneo.disciplina).titulo + (ultimo.equipo && ultimo.tipo !== 'gol' ? ' · ' + ultimo.equipo : ultimo.tipo === 'gol' && !ultimo.jugador ? ' · ' + ultimo.equipo : '')
       : 'Sin registros todavía.';
@@ -130,6 +131,76 @@
     pintarReglamento(v);
     pintarPendiente();
     pintarDuplicados(v);
+    pintarEst(v);
+  }
+
+  // ---------- Pestaña Estadísticas: contadores por equipo ----------
+  var EST = {
+    futbol: [['est_arco', 'Remates al arco'], ['est_fuera', 'Remates afuera'], ['est_esquina', 'Tiros de esquina'], ['est_falta', 'Faltas'], ['est_atajada', 'Atajadas']],
+    basquet: [['est_rebote', 'Rebotes'], ['est_robo', 'Robos']],
+  };
+  EST.futsal = EST.futbol;
+  var NOMBRES_EST = {};
+  Object.keys(EST).forEach(function (k) { EST[k].forEach(function (x) { NOMBRES_EST[x[0]] = x[1]; }); });
+  var listaEst = EST[estado.partido.torneo.disciplina] || null;
+  var botonesEst = [];
+
+  function contarEst(v, tipo, lado) {
+    var eq = lado === 'local' ? v.p.local.id : v.p.visita.id;
+    return v.eventos.filter(function (ev) {
+      if (ev.equipoId !== eq || ev.duplicadoDe) return false;
+      return ev.tipo === tipo || (tipo === 'est_arco' && ev.tipo === 'gol' && ev.detalle !== 'autogol');
+    }).length;
+  }
+  function ultimaEst(v) {
+    for (var i = 0; i < v.eventos.length; i++) if (L.esEstadistica(v.eventos[i])) return v.eventos[i];
+    return null;
+  }
+  function armarEst() {
+    var grilla = $('arb-est-grilla');
+    if (!grilla || !listaEst) return;
+    ['local', 'visita'].forEach(function (lado) {
+      var col = L.crear('div', 'arb-est-col arb-est-' + lado);
+      col.appendChild(L.crear('h2', 'arb-est-equipo', nombreLado(lado)));
+      listaEst.forEach(function (x) {
+        var b = L.crear('button', 'arb-est-boton');
+        b.type = 'button';
+        b.dataset.tipo = x[0]; b.dataset.lado = lado;
+        var num = L.crear('b', '', '0');
+        b.appendChild(L.crear('span', '', x[1]));
+        b.appendChild(num);
+        b.addEventListener('click', function () {
+          var eq = lado === 'local' ? estado.partido.local.id : estado.partido.visita.id;
+          if (navigator.vibrate) navigator.vibrate(15);
+          encolar({ accion: 'evento', tipo: x[0], equipo: eq, valor: 1, minuto: minutoAhora(), clienteId: idCliente() });
+        });
+        botonesEst.push({ b: b, num: num, tipo: x[0], lado: lado });
+        col.appendChild(b);
+      });
+      grilla.appendChild(col);
+    });
+    var ver = function (est) {
+      $('arb-est').hidden = !est; $('arb-registro').hidden = est;
+      $('arb-ver-est').setAttribute('aria-pressed', String(est)); $('arb-ver-registro').setAttribute('aria-pressed', String(!est));
+      try { sessionStorage.setItem('laliga-vista-' + id, est ? 'est' : 'reg'); } catch (e) { /* nada */ }
+    };
+    $('arb-ver-est').addEventListener('click', function () { ver(true); });
+    $('arb-ver-registro').addEventListener('click', function () { ver(false); });
+    try { if (sessionStorage.getItem('laliga-vista-' + id) === 'est') ver(true); } catch (e) { /* nada */ }
+    $('arb-est-deshacer').addEventListener('click', function () {
+      var ev = ultimaEst(vista());
+      if (!ev) return;
+      if (ev.id) encolar({ accion: 'anular', evento: ev.id }); else quitarEvento(ev.clienteId);
+    });
+  }
+  function pintarEst(v) {
+    if (!botonesEst.length) return;
+    var activo = v.p.estado === 'en_vivo' || v.p.estado === 'entretiempo';
+    botonesEst.forEach(function (x) { x.num.textContent = String(contarEst(v, x.tipo, x.lado)); x.b.disabled = !activo; });
+    var u = ultimaEst(v);
+    var d = $('arb-est-deshacer');
+    d.disabled = !activo || !u;
+    d.textContent = u ? 'Deshacer: ' + (NOMBRES_EST[u.tipo] || '').toLowerCase() + ' de ' + (ladoDe(u.equipoId) === 'local' ? estado.partido.local.sigla : estado.partido.visita.sigla) : 'Deshacer';
   }
 
   // ---------- Avisos del reglamento ----------
@@ -239,6 +310,47 @@
     cont.appendChild(buscar);
   }
 
+  // ---------- La nómina de una: al tocar gol, tarjeta o falta ----------
+  function mismoJugador(ev, j) {
+    return (j.id && ev.jugadorId === j.id) || (j.alumno && ev.alumnoId === j.alumno) || (j.nombre && ev.jugador === j.nombre);
+  }
+  function abrirSeleccion() {
+    var pd = pendiente;
+    if (!pd) return;
+    var etiquetas = { gol: disc.marcador === 'goles' ? 'Gol' : '+' + pd.valor, amarilla: 'Amarilla', roja: 'Roja', falta: 'Falta' };
+    var titulo = (etiquetas[pd.tipo] || 'Registro') + ' · ' + nombreLado(pd.lado) + ' · ¿quién fue?';
+    var nomina = nominas[pd.lado];
+    var notaDe = function (j) {
+      var vv = vista();
+      if (pd.tipo === 'amarilla') {
+        var am = vv.eventos.filter(function (ev) { return ev.tipo === 'amarilla' && mismoJugador(ev, j); }).length;
+        return am ? { texto: 'Ya tiene amarilla: la 2.ª es expulsión', alerta: true } : null;
+      }
+      if (FALTAS[pd.tipo]) {
+        var f = vv.eventos.filter(function (ev) { return FALTAS[ev.tipo] && mismoJugador(ev, j); }).length;
+        return f ? { texto: f + (f === 1 ? ' falta' : ' faltas') + (f >= 4 ? ' · la 5.ª lo excluye' : ''), alerta: f >= 4 } : null;
+      }
+      if (pd.tipo === 'gol') {
+        var g = vv.eventos.filter(function (ev) { return ev.tipo === 'gol' && ev.detalle !== 'autogol' && mismoJugador(ev, j); }).length;
+        return g ? { texto: g + (disc.marcador === 'goles' ? (g === 1 ? ' gol' : ' goles') : (g === 1 ? ' canasta' : ' canastas')) + ' en este partido' } : null;
+      }
+      return null;
+    };
+    var extras = [];
+    var hayCurso = nomina.curso.length && nomina.convocados.length;
+    if (hayCurso) extras.push({ texto: 'Buscar en todo el curso', accion: function () { elegir(titulo, nomina, extrasSinBuscar, alElegir, true, notaDe); } });
+    if (pd.tipo === 'gol' && disc.marcador === 'goles') {
+      extras.push({ texto: 'Autogol del rival', accion: function () {
+        var rival = pd.lado === 'local' ? 'visita' : 'local';
+        elegir('¿Quién hizo el autogol?', nominas[rival], [{ texto: 'Sin identificar', accion: function () { asignar({ nombre: null }, true); } }], function (j) { asignar(j, true); }, true);
+      } });
+    }
+    extras.push({ texto: 'Elegir después', accion: function () { pintar(); } });
+    var extrasSinBuscar = extras.filter(function (x) { return x.texto !== 'Buscar en todo el curso'; });
+    var alElegir = function (j) { asignar(j); };
+    elegir(titulo, nomina, extras, alElegir, false, notaDe);
+  }
+
   function asignar(persona, autogol) {
     if (!pendiente) return;
     var p = pendiente;
@@ -272,7 +384,7 @@
   // ---------- Hojas ----------
   function abrirHoja() { if (!hoja.open) { if (hoja.showModal) hoja.showModal(); else hoja.setAttribute('open', ''); } }
 
-  function elegir(titulo, nomina, extras, alElegir, todoElCurso) {
+  function elegir(titulo, nomina, extras, alElegir, todoElCurso, notaDe) {
     $('hoja-titulo').textContent = titulo;
     var cont = $('hoja-lista');
     cont.textContent = '';
@@ -292,7 +404,10 @@
       var b = L.crear('button');
       b.type = 'button';
       b.appendChild(L.crear('b', '', p.dorsal !== null && p.dorsal !== undefined ? String(p.dorsal) : '·'));
-      b.appendChild(document.createTextNode(p.nombre + (p.suspendido ? ' · suspendido' : '')));
+      var nombreEl = L.crear('span', 'hoja-nombre', p.nombre + (p.suspendido ? ' · suspendido' : ''));
+      var nota = notaDe ? notaDe(p) : null;
+      if (nota) { nombreEl.appendChild(L.crear('small', 'hoja-nota', nota.texto)); if (nota.alerta) b.classList.add('alerta'); }
+      b.appendChild(nombreEl);
       b.dataset.buscar = p.nombre.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
       b.addEventListener('click', function () {
         hoja.close();
@@ -340,6 +455,7 @@
       pendiente = b.dataset.sinJugador ? null : { clienteId: a.clienteId, tipo: tipo, lado: lado, valor: valor, equipo: equipo, minuto: a.minuto };
       if (navigator.vibrate) navigator.vibrate(tipo === 'gol' ? [40, 30, 40] : 30);
       encolar(a);
+      if (pendiente) abrirSeleccion();
       var goles = $('arb-goles');
       if (tipo === 'gol') { goles.classList.remove('salta'); void goles.offsetWidth; goles.classList.add('salta'); }
     });
@@ -453,6 +569,7 @@
     cont.textContent = '';
     var ol = L.crear('ol', 'arb-eventos');
     v.eventos.forEach(function (ev) {
+      if (L.esEstadistica(ev)) return;
       var li = L.fila(ev, v.p.torneo.disciplina);
       if (ev.pendiente) li.classList.add('pendiente');
       if (v.p.torneo.vocal && ev.origen && ev.origen !== 'panel') li.appendChild(L.crear('span', 'r-origen r-' + ev.origen, ev.origen === 'vocal' ? 'Vocal' : 'Árbitro'));
@@ -623,6 +740,7 @@
   window.addEventListener('online', enviar);
   window.addEventListener('beforeunload', function (e) { if (cola.length) { e.preventDefault(); e.returnValue = ''; } });
 
+  armarEst();
   pintar();
   enviar();
 })();

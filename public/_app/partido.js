@@ -15,6 +15,54 @@
   var conexion = document.getElementById('conexion');
   var festejo = document.getElementById('festejo');
   var ultimoGolVisto = null;
+  var cajaEst = document.getElementById('estadisticas');
+
+  // ---------- Sonido de gol ----------
+  // Los celulares no dejan que una página suene sola: hay que tocar el botón una vez.
+  var botonSonido = document.getElementById('sonido-gol');
+  var CLAVE_SONIDO = 'laliga-sonido-gol';
+  var audio = null;
+  var sonidoActivo = false;
+  function prefSonido() { try { return localStorage.getItem(CLAVE_SONIDO) === '1'; } catch (e) { return false; } }
+  function guardarPref(v) { try { localStorage.setItem(CLAVE_SONIDO, v ? '1' : '0'); } catch (e) { /* sin almacenamiento */ } }
+  function pintarSonido() {
+    if (!botonSonido) return;
+    botonSonido.setAttribute('aria-pressed', String(sonidoActivo));
+    botonSonido.classList.toggle('activo', sonidoActivo);
+    botonSonido.querySelector('span').textContent = sonidoActivo ? 'Sonido de gol: activado' : prefSonido() ? 'Toca para activar el sonido de gol' : 'Activar sonido de gol';
+  }
+  function prepararAudio() {
+    if (!audio) { audio = new Audio('/_app/gol.mp3'); audio.preload = 'auto'; }
+    return audio;
+  }
+  function activarSonido(probar) {
+    var a = prepararAudio();
+    a.muted = !probar; a.currentTime = 0;
+    var r = a.play();
+    var listo = function () { if (!probar) { a.pause(); a.currentTime = 0; } a.muted = false; sonidoActivo = true; guardarPref(true); pintarSonido(); };
+    if (r && r.then) r.then(listo, function () { sonidoActivo = false; pintarSonido(); });
+    else listo();
+  }
+  function sonarGol() {
+    if (!sonidoActivo || !audio) return;
+    try { audio.currentTime = 0; var r = audio.play(); if (r && r.catch) r.catch(function () {}); } catch (e) { /* sin audio */ }
+  }
+  if (botonSonido) {
+    botonSonido.hidden = !(enJuego() || estado.partido.estado === 'programado');
+    botonSonido.addEventListener('click', function () {
+      if (sonidoActivo) { sonidoActivo = false; guardarPref(false); if (audio) audio.pause(); pintarSonido(); }
+      else activarSonido(true);
+    });
+    // Si ya lo había activado antes, el primer toque en cualquier parte lo vuelve a habilitar.
+    if (prefSonido()) {
+      var desbloquear = function (e) {
+        document.removeEventListener('pointerdown', desbloquear, true);
+        if (!sonidoActivo && !(e.target && e.target.closest && e.target.closest('#sonido-gol'))) activarSonido(false);
+      };
+      document.addEventListener('pointerdown', desbloquear, true);
+    }
+    pintarSonido();
+  }
   var ws = null;
   var consulta = null;
 
@@ -48,10 +96,15 @@
       etiqueta.appendChild(span);
     }
     relato.textContent = '';
-    if (!estado.eventos.length) {
+    var relatoEventos = estado.eventos.filter(function (ev) { return !L.esEstadistica(ev); });
+    if (!relatoEventos.length) {
       relato.appendChild(L.crear('li', 'r-sistema r-vacio', p.estado === 'programado' ? 'El partido aún no empieza. Aquí verás cada gol, tarjeta y cambio al instante.' : 'Sin registros todavía.'));
     }
-    estado.eventos.forEach(function (ev) { relato.appendChild(L.fila(ev, p.torneo.disciplina)); });
+    relatoEventos.forEach(function (ev) { relato.appendChild(L.fila(ev, p.torneo.disciplina)); });
+    if (cajaEst) {
+      var antes = cajaEst.dataset.elegido;
+      cajaEst.dataset.elegido = String(L.pintarEstadisticas(cajaEst, estado, antes === 'p' ? 'p' : antes ? Number(antes) : undefined));
+    }
     pintarReloj();
   }
 
@@ -65,6 +118,7 @@
       document.getElementById('festejo-equipo').textContent = [ev.jugador, ev.equipo].filter(Boolean).join(' · ');
       festejo.hidden = false;
       if (navigator.vibrate) navigator.vibrate([80, 40, 80]);
+      sonarGol();
       setTimeout(function () { festejo.hidden = true; }, 2600);
     }
     ultimoGolVisto = ultimo;
