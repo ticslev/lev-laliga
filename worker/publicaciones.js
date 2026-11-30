@@ -52,6 +52,28 @@ function partidoPara(p, lado, origen) {
   };
 }
 
+// Fondo del post por nivel (grado del curso), para que cada nivel se distinga en el chat:
+// brillo = color del resplandor; base = fondo oscuro, que mantiene legible el texto blanco y dorado.
+export const FONDOS_NIVEL = {
+  '2do EGB': { nombre: 'Rojo', brillo: '#a3182e', base: '#1c0910' },
+  '3ro EGB': { nombre: 'Naranja', brillo: '#b04a0c', base: '#1d0e06' },
+  '4to EGB': { nombre: 'Mostaza', brillo: '#8c6a06', base: '#171005' },
+  '5to EGB': { nombre: 'Lima', brillo: '#4f7d0e', base: '#0e1506' },
+  '6to EGB': { nombre: 'Verde', brillo: '#0f7a4c', base: '#06150e' },
+  '7mo EGB': { nombre: 'Turquesa', brillo: '#0b7479', base: '#051415' },
+  '8vo EGB': { nombre: 'Celeste', brillo: '#1665a8', base: '#06111d' },
+  '9no EGB': { nombre: 'Azul', brillo: '#2443b0', base: '#080c22' },
+  '10mo EGB': { nombre: 'Índigo', brillo: '#3b1d8f', base: '#120b24' },
+  '1ro BGU': { nombre: 'Violeta', brillo: '#7420a0', base: '#160a21' },
+  '2do BGU': { nombre: 'Magenta', brillo: '#a01c78', base: '#1d0817' },
+  '3ro BGU': { nombre: 'Grafito', brillo: '#55607a', base: '#0f1219' },
+};
+const FONDO_BASE = { brillo: '#3b1d8f', base: '#120b24' };
+export function fondoNivel(nivel) {
+  const clave = Object.keys(FONDOS_NIVEL).find((k) => k.toLowerCase() === String(nivel || '').trim().toLowerCase());
+  return clave ? FONDOS_NIVEL[clave] : FONDO_BASE;
+}
+
 export async function rutaPublicaciones(request, env, url, yo) {
   const db = env.DB;
   // Los enlaces y QR de las publicaciones siempre apuntan al sitio oficial, aunque el panel
@@ -123,6 +145,7 @@ export async function rutaPublicaciones(request, env, url, yo) {
       // Si el nombre del equipo ya trae el grado («3RO EGB CREATIVOS»), no se repite.
       cursoTexto: c && !it.equipo.nombre.toLocaleUpperCase('es').startsWith(String(c.nivel).toLocaleUpperCase('es') + ' ') ? c.nivel : '',
       partidos: it.partidos.map((x) => ({ ...x, qr: modo === 'dia' ? qrDe(x.url) : null })),
+      fondo: fondoNivel(c?.nivel),
       huella: h,
       estado: !env ? 'nuevo' : env.huella === h ? 'enviado' : 'cambio',
     };

@@ -8,7 +8,7 @@
   if (!nodo) return;
   var D = JSON.parse(nodo.textContent);
   var $ = function (s) { return document.getElementById(s); };
-  var ORO = '#f5b82e', NOCHE = '#120b24', SUP = '#1d1436', LINEA = '#3a2c66', T2 = '#cfc6ee', T3 = '#b9aee0';
+  var ORO = '#f5b82e', NOCHE = '#120b24', SUP = 'rgba(255,255,255,0.08)', LINEA = 'rgba(255,255,255,0.18)', T2 = '#cfc6ee', T3 = '#b9aee0';
   var TIT = '"Barlow Condensed", "Arial Narrow", sans-serif';
   var CUE = 'Inter, system-ui, sans-serif';
   var cache = {}; // n -> Promise<Blob>
@@ -112,7 +112,7 @@
   function dibujarPost(R, it) {
     var c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
     var x = c.getContext('2d'), p = it.partidos[0];
-    var g = x.createRadialGradient(860, 260, 0, 860, 260, 900); g.addColorStop(0, '#3b1d8f'); g.addColorStop(0.7, NOCHE); g.addColorStop(1, NOCHE);
+    var g = x.createRadialGradient(860, 260, 0, 860, 260, 900); var f = it.fondo || { brillo: '#3b1d8f', base: NOCHE }; g.addColorStop(0, f.brillo); g.addColorStop(0.7, f.base); g.addColorStop(1, f.base);
     x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
     x.save(); x.translate(540, 870); x.rotate(-12 * Math.PI / 180); x.fillStyle = ORO; x.fillRect(-800, -60, 1600, 120); x.fillStyle = '#26b0a4'; x.fillRect(-800, 78, 1600, 26); x.restore();
     cabecera(x, R, 'DÍA DE JUEGO ' + p.dia);
@@ -127,7 +127,8 @@
     texto(x, it.cursoTexto, 292, 700, { tam: 32, peso: 600, color: T2 });
     // Tarjeta del partido
     x.save(); x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = 40; x.shadowOffsetY = 18;
-    x.fillStyle = SUP; redondo(x, 60, 930, 960, 300, 44); x.fill(); x.restore();
+    x.fillStyle = f.base; redondo(x, 60, 930, 960, 300, 44); x.fill(); x.restore();
+    x.fillStyle = SUP; redondo(x, 60, 930, 960, 300, 44); x.fill();
     x.strokeStyle = LINEA; x.lineWidth = 2; redondo(x, 60, 930, 960, 300, 44); x.stroke();
     icono(x, R, p.disciplina, p.rama, 96, 962, 56);
     texto(x, p.competencia + (p.fase && p.fase !== 'grupos' ? ' · ' + titulo(p.fase === 'semifinal' ? 'Semifinal' : 'Final') : ''), 168, 1002, { tam: 28, peso: 700, color: T2, max: 600 });
@@ -146,7 +147,7 @@
   function dibujarHistoria(R, it) {
     var c = document.createElement('canvas'); c.width = 1080; c.height = 1920;
     var x = c.getContext('2d');
-    var g = x.createLinearGradient(0, 0, 0, 1920); g.addColorStop(0, '#2a1454'); g.addColorStop(0.55, NOCHE); g.addColorStop(1, NOCHE);
+    var g = x.createLinearGradient(0, 0, 0, 1920); var f = it.fondo || { brillo: '#3b1d8f', base: NOCHE }; g.addColorStop(0, f.brillo); g.addColorStop(0.55, f.base); g.addColorStop(1, f.base);
     x.fillStyle = g; x.fillRect(0, 0, 1080, 1920);
     var h = x.createRadialGradient(900, 420, 0, 900, 420, 420); h.addColorStop(0, it.equipo.hex + '88'); h.addColorStop(1, it.equipo.hex + '00');
     x.fillStyle = h; x.fillRect(0, 0, 1080, 1000);
@@ -158,7 +159,7 @@
     var lista = it.partidos.slice(0, 4);
     lista.forEach(function (p, i) {
       var y = 890 + i * 196;
-      x.fillStyle = SUP; redondo(x, 60, y, 960, 176, 36); x.fill(); x.strokeStyle = LINEA; x.lineWidth = 2; redondo(x, 60, y, 960, 176, 36); x.stroke();
+      x.fillStyle = f.base; redondo(x, 60, y, 960, 176, 36); x.fill(); x.fillStyle = SUP; redondo(x, 60, y, 960, 176, 36); x.fill(); x.strokeStyle = LINEA; x.lineWidth = 2; redondo(x, 60, y, 960, 176, 36); x.stroke();
       var dia = p.fecha ? mayus(p.fechaTexto.split(' ').slice(0, 2).join(' ')) : 'DÍA ' + p.dia;
       texto(x, dia, 150, y + 62, { tam: 22, peso: 800, color: T3, alinear: 'center', max: 170 });
       texto(x, p.hora || '--:--', 150, y + 132, { tam: 66, peso: 800, familia: TIT, color: ORO, alinear: 'center' });
