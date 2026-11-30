@@ -12,6 +12,7 @@
   var nominas = inicial.nominas;
   var disc = inicial.disciplina;
   var esEditor = inicial.editor;
+  var yo = inicial.yo || {};
   var id = estado.partido.id;
   var desfase = estado.ahora - Date.now();
   var CLAVE = 'laliga-cola-' + id;
@@ -139,6 +140,10 @@
     if (disc.marcador === 'goles' && Math.abs(p.golesLocal - p.golesVisita) >= 10 && p.estado !== 'finalizado') avisos.push({ texto: 'Diferencia de 10 goles: el árbitro da por terminado el partido (Art. 24).' });
     if (p.estado === 'finalizado' && p.torneo.vocal && p.hoja === 'abierta') avisos.push({ texto: 'Partido terminado: falta cerrar la hoja de vocalía con las firmas.', enlace: '/arbitro/' + id + '/cierre/', boton: 'Ir al cierre' });
     if (p.estado === 'suspendido') avisos.push({ texto: 'Partido suspendido. El Comité fija la continuación (Art. 40).' });
+    var asignado = yo.rol === 'vocal' ? p.vocal : yo.rol === 'arbitro' ? p.arbitro : null;
+    if (asignado && asignado !== yo.email && p.estado !== 'finalizado') {
+      avisos.push({ texto: 'Asignado a ' + asignado.split('@')[0] + '. Si no vino, toma el partido para que la hoja quede a tu nombre.', tomar: true });
+    }
     var caja = $('arb-reglamento');
     caja.textContent = '';
     caja.hidden = !avisos.length && !alerta;
@@ -146,6 +151,12 @@
     avisos.forEach(function (a) {
       var fila = L.crear('p', '', a.texto + ' ');
       if (a.enlace) { var ln = L.crear('a', '', a.boton); ln.href = a.enlace; fila.appendChild(ln); }
+      if (a.tomar) {
+        var bt = L.crear('button', 'arb-tomar', 'Tomar el partido');
+        bt.type = 'button';
+        bt.addEventListener('click', function () { if (confirm('¿Quedas a cargo de este partido?')) encolar({ accion: 'tomar' }); });
+        fila.appendChild(bt);
+      }
       caja.appendChild(fila);
     });
     if (disc.faltas) {

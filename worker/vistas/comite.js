@@ -17,7 +17,7 @@ export function vistaAsignar({ yo, dias, dia, partidos, personas, aviso, errorTe
   const ant = i > 0 ? dias[i - 1] : null;
   const sig = i >= 0 && i < dias.length - 1 ? dias[i + 1] : null;
   const cuerpo = `
-<p class="nota-panel">El Comité designa un árbitro y un vocal para cada partido (Art. 6). El vocal es obligatorio en Básica Superior y Bachillerato; de 2do a 7mo todo lo registra el árbitro. Las personas aparecen aquí cuando tienen rol en <a href="/panel/usuarios/">Usuarios y roles</a>.</p>
+<p class="nota-panel">El Comité designa un árbitro y un vocal para cada partido (Art. 6). La asignación es opcional: si alguien no puede ir, cualquier árbitro o vocal registrado toma el partido desde su celular y queda a su nombre. El vocal es obligatorio en Básica Superior y Bachillerato; de 2do a 7mo todo lo registra el árbitro. Las personas aparecen aquí cuando tienen rol en <a href="/panel/usuarios/">Usuarios y roles</a>.</p>
 ${dia ? `<nav class="dia-nav" aria-label="Días de juego">${ant ? `<a href="/panel/asignar/?dia=${ant.numero}">‹ Día ${ant.numero}</a>` : '<span></span>'}
 <form method="get" class="dia-elegir"><select name="dia" aria-label="Día de juego">${dias.map((d) => `<option value="${d.numero}"${d.numero === dia.numero ? ' selected' : ''}>Día ${d.numero}${d.fecha ? ' · ' + e(fechaCorta(d.fecha, { hora: false })) : ''}${d.sin_arbitro ? ` · ${d.sin_arbitro} sin árbitro` : ''}</option>`).join('')}</select><button class="boton boton-chico boton-claro">Ir</button></form>
 ${sig ? `<a href="/panel/asignar/?dia=${sig.numero}">Día ${sig.numero} ›</a>` : '<span></span>'}</nav>

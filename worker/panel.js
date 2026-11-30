@@ -141,9 +141,10 @@ export async function rutaPanel(request, env, url, yo) {
   if (ruta === '/panel/arbitrar/') {
     const hoy = hoyEcuador();
     const [enJuego, deHoy] = await Promise.all([
-      todos(db, `${SELECT_PARTIDO} WHERE p.estado IN ('en_vivo','entretiempo') ${yo.editor ? '' : 'AND (p.arbitro_email = ?1 OR p.vocal_email = ?1)'} ORDER BY p.fecha`, ...(yo.editor ? [] : [yo.email])),
-      todos(db, `${SELECT_PARTIDO} WHERE substr(p.fecha, 1, 10) = ?1 AND p.estado = 'programado' AND p.local_id IS NOT NULL AND p.visita_id IS NOT NULL
-        ${yo.editor ? '' : 'AND (p.arbitro_email = ?2 OR p.vocal_email = ?2)'} ORDER BY p.fecha, p.lugar`, hoy, ...(yo.editor ? [] : [yo.email])),
+      todos(db, `${SELECT_PARTIDO} WHERE p.estado IN ('en_vivo','entretiempo')
+        ORDER BY (p.arbitro_email = ?1 OR p.vocal_email = ?1) DESC, p.fecha`, yo.email),
+      todos(db, `${SELECT_PARTIDO} WHERE substr(p.fecha, 1, 10) = ?2 AND p.estado = 'programado' AND p.local_id IS NOT NULL AND p.visita_id IS NOT NULL
+        ORDER BY (p.arbitro_email = ?1 OR p.vocal_email = ?1) DESC, p.fecha, p.lugar`, yo.email, hoy),
     ]);
     return html(vistaArbitrar({ yo, enJuego, deHoy }));
   }
@@ -709,7 +710,7 @@ async function accionGanador(db, url, yo, f) {
 export async function paginaArbitro(env, yo, partidoId) {
   const datos = await datosArbitro(env.DB, partidoId);
   if (!datos) return null;
-  if (!puedeArbitrar(yo, datos.p)) return redirigir('/panel/?error=' + encodeURIComponent('Ese partido no está asignado a tu cuenta.'), 303);
+  if (!puedeArbitrar(yo, datos.p)) return redirigir('/panel/?error=' + encodeURIComponent('Tu rol no permite registrar partidos.'), 303);
   if (!datos.p.local_id || !datos.p.visita_id) return redirigir(`/panel/partidos/${partidoId}/?error=` + encodeURIComponent('Define los dos equipos antes de arbitrar.'), 303);
   return html(vistaArbitro({ yo, datos }));
 }

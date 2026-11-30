@@ -169,6 +169,7 @@ export async function estadoPartido(db, id, { completo = false } = {}) {
       visita: { id: p.visita_id, nombre: p.visita_nombre || p.etiqueta_visita || 'Por definir', sigla: p.visita_sigla || '?', color: p.visita_color || 'gris' },
       ganador: p.ganador, marcador: p.marcador, faseCodigo: p.fase, dia: p.dia, hora: p.hora,
       incomparecencia: p.incomparecencia || null, verificado: Boolean(p.verificado), hoja: p.hoja_estado || 'abierta',
+      arbitro: completo ? p.arbitro_email : undefined, vocal: completo ? p.vocal_email : undefined,
       penalesLocal: p.penales_local, penalesVisita: p.penales_visita,
       torneo: {
         nombre: torneo.nombre, slug: torneo.slug, disciplina: torneo.disciplina, periodos: torneo.periodos, minutos: torneo.minutos_periodo,

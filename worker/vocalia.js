@@ -4,7 +4,7 @@ import { uno, todos, ejecutar, anotar } from './db.js';
 import { html, json, error, redirigir, entero, textoCorto, ahoraISO, nombreOrdenado } from './util.js';
 import { partido as leerPartido, estadoPartido, alumnosDelEquipo, sancionesVigentes, fairPlay, disciplina, generarSanciones } from './datos.js';
 import { llevaVocal, enCancha, MAX_NOMINA, FIRMAS } from './reglamento.js';
-import { puedeArbitrar, puedeVocalia, jugadorDeAlumno } from './arbitro.js';
+import { puedeArbitrar, puedeVocalia, jugadorDeAlumno, quedarComo } from './arbitro.js';
 import { vistaVerificar, vistaCierre, vistaHoja } from './vistas/vocalia.js';
 
 const ESTADOS_TUTOR = new Set(['presente', 'delegado', 'no']);
@@ -18,11 +18,11 @@ export async function rutaVocalia(request, env, url, yo, partidoId, pagina) {
   if (!p.local_id || !p.visita_id) return redirigir('/panel/?error=' + encodeURIComponent('El partido todavía no tiene los dos equipos.'), 303);
 
   if (pagina === 'hoja') {
-    if (!puedeArbitrar(yo, p)) return redirigir('/panel/?error=' + encodeURIComponent('Ese partido no está asignado a tu cuenta.'), 303);
+    if (!puedeArbitrar(yo, p)) return redirigir('/panel/?error=' + encodeURIComponent('Tu rol no permite ver la hoja.'), 303);
     return html(vistaHoja(await datosHoja(db, p, torneo)));
   }
   if (!puedeVocalia(yo, p, torneo)) {
-    return redirigir('/panel/?error=' + encodeURIComponent('La hoja de vocalía la llena el vocal asignado a este partido.'), 303);
+    return redirigir('/panel/?error=' + encodeURIComponent('La hoja de vocalía la llena un vocal (o el árbitro si el nivel no lleva vocal).'), 303);
   }
   const cerrada = p.hoja_estado && p.hoja_estado !== 'abierta';
   if (request.method === 'POST' && cerrada && !yo.comite) {
@@ -31,7 +31,10 @@ export async function rutaVocalia(request, env, url, yo, partidoId, pagina) {
   }
 
   if (pagina === 'verificar') {
-    if (request.method === 'POST') return guardarVerificacion(db, request, yo, p, torneo);
+    if (request.method === 'POST') {
+      await quedarComo(db, yo, p);
+      return guardarVerificacion(db, request, yo, p, torneo);
+    }
     return html(vistaVerificar({ yo, ...(await datosVerificar(db, p, torneo)), aviso: textoCorto(url.searchParams.get('ok'), 200), errorTexto: textoCorto(url.searchParams.get('error'), 300) }));
   }
   if (pagina === 'cierre') {

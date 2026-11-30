@@ -161,5 +161,5 @@ El sitio aplica el *Reglamento institucional de fútbol y básquet* (PDF en `pub
 - **Roles nuevos:**
   - **Vocal:** solo sus partidos.
   - **Comité Organizador:** lo del editor más `/panel/comite/`, para validar hojas, suspensiones, reclamos (Art. 38), partidos suspendidos (Art. 40) y sorteos.
-  - La asignación por día se hace en `/panel/asignar/`.
+  - La asignación por día se hace en `/panel/asignar/` y es **opcional**: cualquier árbitro o vocal registrado puede registrar cualquier partido. Quien empieza un partido sin asignar queda a cargo; si estaba asignado a otra persona, usa “Tomar el partido” y el cambio queda en el historial.
 - Las lesiones, la conducta, las barras y las notas no salen en la página pública del partido.

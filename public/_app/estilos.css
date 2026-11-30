@@ -986,3 +986,6 @@ abbr { text-decoration: none; }
   .boton-encargados { padding: 9px 12px; font-size: 13px; }
 }
 @media (max-width: 1100px) { .nav a[href="/fixture/"] { display: none; } }
+
+.arb-tomar { margin-left: 6px; min-height: 36px; padding: 0 12px; border-radius: 10px; border: 0; background: var(--tinta); color: #fff; font: inherit; font-weight: 700; font-size: 12.5px; cursor: pointer; }
+.boton-grande-claro { margin-bottom: 12px; }

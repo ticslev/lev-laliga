@@ -23,7 +23,7 @@ export function panelPagina({ titulo, actual = '', yo, cuerpo, aviso, errorTexto
     ? [['inicio', '/panel/', 'Inicio'], ['dias', '/panel/dias/', 'Días de juego'], ['torneos', '/panel/torneos/', 'Torneos y equipos'], ['partidos', '/panel/partidos/', 'Partidos'],
       ['asignar', '/panel/asignar/', 'Árbitros y vocales'], ...(yo.comite ? [['comite', '/panel/comite/', 'Comité Organizador']] : []),
       ...(yo.admin ? [['importar', '/panel/importar/', 'Importar desde Excel'], ['usuarios', '/panel/usuarios/', 'Usuarios y roles']] : []), ['historial', '/panel/historial/', 'Historial']]
-    : [['inicio', '/panel/', 'Mis partidos']];
+    : [['inicio', '/panel/', 'Mis partidos'], ['arbitrar', '/panel/arbitrar/', 'Partidos de hoy']];
   return `<!doctype html>
 <html lang="es">
 <head>
@@ -94,6 +94,7 @@ function accionesMesa(p, yo) {
 export function vistaInicio({ yo, enJuego, hoy, mios, sinArbitro, hayTorneos, pendientes, dia, canchas = [], sinResultado = [], aviso, errorTexto }) {
   if (!yo.editor) {
     return panelPagina({ titulo: 'Mis partidos', actual: 'inicio', yo, cuerpo: `
+<a class="boton-grande boton-grande-claro" href="/panel/arbitrar/"><span><b>Partidos de hoy</b><small>Si falta el ${yo.rol === 'vocal' ? 'vocal' : 'árbitro'} asignado, puedes tomar cualquier partido</small></span><span class="flecha-grande">›</span></a>
 <p class="nota-panel">${yo.rol === 'vocal' ? 'Estos son los partidos donde eres vocal. Llega 10 minutos antes, toca “Verificar” para la nómina y los tutores, anota durante el partido y al final recoge las firmas (Arts. 9 y 10).' : 'Estos son los partidos que te asignaron. Toca “Arbitrar” desde tu celular en la cancha.'}</p>
 <div class="caja">${mios.length ? mios.map((p) => filaPanelPartido(p, yo)).join('') : '<p class="vacio-panel">No tienes partidos asignados por ahora.</p>'}</div>` });
   }
@@ -464,7 +465,7 @@ ${d.botones[0].sinJugador ? '<span></span>' : '<button type="button" id="arb-cam
 <p class="nota-panel" id="nov-efecto"></p>
 <div class="hoja-pie"><button value="cancelar" class="boton boton-claro">Cancelar</button><button type="button" class="boton boton-morado" id="nov-guardar">Guardar novedad</button></div>
 </form></dialog>
-<script type="application/json" id="datos-arbitro">${JSON.stringify({ ...datos.estado, nominas: datos.nominas, disciplina: { tarjetas: d.tarjetas, faltas: Boolean(d.faltas), periodoNombre: d.periodoNombre, marcador: d.marcador }, editor: yo.editor }).replace(/</g, '\\u003c')}</script>
+<script type="application/json" id="datos-arbitro">${JSON.stringify({ ...datos.estado, yo: { email: yo.email, rol: yo.rol }, nominas: datos.nominas, disciplina: { tarjetas: d.tarjetas, faltas: Boolean(d.faltas), periodoNombre: d.periodoNombre, marcador: d.marcador }, editor: yo.editor }).replace(/</g, '\\u003c')}</script>
 </div>`;
   return panelPagina({ titulo: `Árbitro · ${p.local_nombre} vs ${p.visita_nombre}`, yo, cuerpo, scripts: ['/_app/eventos.js', '/_app/arbitro.js'] }).replace('<body class="panel">', '<body class="panel modo-arbitro">');
 }
@@ -600,7 +601,7 @@ ${hayTorneos ? '<label class="casilla"><input type="checkbox" id="reemplazar"> R
 }
 
 export function vistaArbitrar({ yo, enJuego, deHoy }) {
-  const cuerpo = `
+  const cuerpo = `<p class="nota-panel">La asignación es opcional: cualquier árbitro o vocal registrado puede registrar cualquier partido. Quien empieza un partido sin asignar queda a cargo; si estaba asignado a otra persona, dentro del partido usa ⋯ → “Tomar el partido”.</p>
 ${enJuego.length ? `<h2 class="subtitulo-panel">En juego</h2><div class="caja">${enJuego.map((p) => filaPanelPartido(p, yo)).join('')}</div>` : ''}
 <h2 class="subtitulo-panel">Por empezar hoy</h2>
 <div class="caja">${deHoy.length ? deHoy.map((p) => filaPanelPartido(p, yo)).join('') : '<p class="vacio-panel">No hay más partidos programados para hoy.</p>'}</div>`;

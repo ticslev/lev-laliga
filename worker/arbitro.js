@@ -14,20 +14,32 @@ import { avisarGol } from './avisos.js';
 
 const mismo = (a, b) => Boolean(a && b && a.toLowerCase() === b.toLowerCase());
 
-// Árbitro o vocal asignado, o un editor (incluye Comité y administradores).
+// La asignación es una sugerencia: cualquier árbitro o vocal registrado puede registrar
+// cualquier partido (si el asignado no puede ir, lo reemplaza otro). Editores y Comité también.
 export function puedeArbitrar(yo, p) {
-  return Boolean(yo && (yo.editor ||
-    (yo.rol === 'arbitro' && mismo(p.arbitro_email, yo.email)) ||
-    (yo.rol === 'vocal' && mismo(p.vocal_email, yo.email))));
+  return Boolean(yo && (yo.editor || yo.rol === 'arbitro' || yo.rol === 'vocal'));
 }
 
-// Verificación previa, cierre y firmas: el vocal asignado o un editor.
-// Si el partido no lleva vocal (2do a 7mo), lo hace el árbitro asignado.
+// Verificación previa, cierre y firmas: cualquier vocal o un editor.
+// Si el partido no lleva vocal (2do a 7mo), también el árbitro.
 export function puedeVocalia(yo, p, torneo) {
   if (!yo) return false;
-  if (yo.editor) return true;
-  if (yo.rol === 'vocal' && mismo(p.vocal_email, yo.email)) return true;
-  return !llevaVocal(torneo) && yo.rol === 'arbitro' && mismo(p.arbitro_email, yo.email);
+  if (yo.editor || yo.rol === 'vocal') return true;
+  return !llevaVocal(torneo) && yo.rol === 'arbitro';
+}
+
+// Quien registra un partido sin árbitro o vocal asignado queda como tal (para la hoja de vocalía).
+// Con "tomar", reemplaza al asignado que no pudo ir.
+export async function quedarComo(db, yo, p, tomar = false) {
+  const papel = yo.rol === 'vocal' ? 'vocal' : yo.rol === 'arbitro' ? 'arbitro' : null;
+  if (!papel) return null;
+  const actual = papel === 'vocal' ? p.vocal_email : p.arbitro_email;
+  if (mismo(actual, yo.email) || (actual && !tomar)) return null;
+  if (papel === 'vocal' && !llevaVocal(p)) return null;
+  await ejecutar(db, `UPDATE partidos SET ${papel}_email = ? WHERE id = ?`, yo.email, p.id);
+  if (papel === 'vocal') p.vocal_email = yo.email; else p.arbitro_email = yo.email;
+  if (actual) await anotar(db, yo.email, `Tomó el partido #${p.id} como ${papel === 'vocal' ? 'vocal' : 'árbitro'} (estaba asignado a ${actual})`);
+  return papel;
 }
 
 const TIPOS_EVENTO = new Set(['gol', 'amarilla', 'roja', 'cambio', 'nota', 'falta', 'tecnica', 'descalificante', 'lesion', 'conducta', 'barras']);
@@ -39,7 +51,7 @@ export async function accionArbitro(request, env, ctx, yo, partidoId) {
   const db = env.DB;
   const p = await uno(db, 'SELECT p.*, t.periodos, t.minutos_periodo, t.disciplina, t.nivel FROM partidos p JOIN torneos t ON t.id = p.torneo_id WHERE p.id = ?', partidoId);
   if (!p) return error('Ese partido no existe.', 404);
-  if (!puedeArbitrar(yo, p)) return error('Este partido no está asignado a tu cuenta.', 403);
+  if (!puedeArbitrar(yo, p)) return error('Tu rol no permite registrar partidos.', 403);
 
   // Lectura completa (con novedades internas) para sincronizar otro celular.
   if (request.method === 'GET') return json(await estadoPartido(db, partidoId, { completo: true }));
@@ -51,6 +63,8 @@ export async function accionArbitro(request, env, ctx, yo, partidoId) {
     return error('Datos no válidos.');
   }
   const accion = String(datos.accion || '');
+  // El primero que registra un partido sin asignar queda como su árbitro o vocal.
+  if (accion !== 'tomar') await quedarComo(db, yo, p);
   // Momento del toque (si el celular estuvo sin señal, llega después): máximo 15 minutos atrás.
   const real = Date.now();
   const t = Number(datos.t);
@@ -98,6 +112,11 @@ export async function accionArbitro(request, env, ctx, yo, partidoId) {
         inicio_real = COALESCE(inicio_real, ?), actualizado = ? WHERE id = ?`, periodo, base, ahora, iso, iso, partidoId);
       await evento('inicio', { periodo, minuto: Math.floor(base / 60) });
       if (periodo === 1) await anotar(db, yo.email, `Inició el partido #${partidoId}`);
+      break;
+    }
+    case 'tomar': {
+      const papel = await quedarComo(db, yo, p, true);
+      if (!papel) return error('Solo un árbitro o un vocal puede tomar el partido.', 409);
       break;
     }
     case 'pausar':
