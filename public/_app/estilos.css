@@ -1076,3 +1076,7 @@ abbr { text-decoration: none; }
   .al-col { display: block; }
 }
 .mg-equipo b .mg-grado { display: block; font-size: .68em; letter-spacing: .06em; opacity: .7; font-weight: 700; }
+.al-ficha { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); column-gap: 24px; margin-bottom: 28px; }
+.al-ficha li.al-nomina + li:not(.al-nomina) { border-top: 1px solid rgba(255, 255, 255, .07); margin-top: 0; padding-top: 6px; }
+.al-pj { font-size: 12px; opacity: .7; white-space: nowrap; }
+.al-tar { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 700; }

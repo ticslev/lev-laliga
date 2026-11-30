@@ -220,13 +220,17 @@ export function vistaEquipos({ torneos, torneo, equipos, enVivo }) {
   const cuerpo = `<div class="contenedor seccion">
 <div class="cabeza-pagina"><div><p class="sobretitulo">Fichas de equipo</p><h1 class="titulo-pagina">EQUIPOS</h1></div></div>
 ${torneos.length ? selectorTorneos(torneos, torneo, '/equipos/') : ''}
-${equipos.length ? `<div class="grilla-tarjetas">${equipos.map((q) => `<a class="tarjeta tarjeta-equipo" href="/equipos/${q.id}/">${escudo(q.nombre, q.sigla, q.color, 'm', torneo?.nivel)}<b>${e(q.nombre)}</b><span>${q.jugadores} jugadores</span></a>`).join('')}</div>` : vacio('Todavía no hay equipos.')}
+${equipos.length ? `<div class="grilla-tarjetas">${equipos.map((q) => `<a class="tarjeta tarjeta-equipo" href="/equipos/${q.id}/">${escudo(q.nombre, q.sigla, q.color, 'm', torneo?.nivel)}<b>${e(q.nombre)}</b><span>${q.exhibicion ? 'Exhibición' : q.alumnos ? `${q.alumnos} alumnos` : `${q.jugadores} jugadores`}</span></a>`).join('')}</div>` : vacio('Todavía no hay equipos.')}
 </div>`;
   return pagina({ titulo: 'Equipos', actual: 'equipos', cuerpo, enVivo });
 }
 
-export function vistaEquipo({ equipo, torneo, jugadores, partidos, fila, posicion, anotacionesPor, tarjetasPor, enVivo, tituloPlantilla = 'PLANTILLA', curso }) {
+export function vistaEquipo({ equipo, torneo, jugadores, partidos, fila, posicion, anotacionesPor, tarjetasPor, enVivo, tituloPlantilla = 'PLANTILLA', curso, alumnos = [] }) {
   const d = disciplina(torneo);
+  const basquet = torneo.disciplina === 'basquet';
+  const listaCurso = alumnos.length ? `<h2 class="titulo-seccion">ALUMNOS</h2>
+<p class="nota">${alumnos.length} alumnos del curso${alumnos.some((a) => a.pj) ? ` · ${alumnos.filter((a) => a.pj).length} ya jugaron` : ''}. El número es su camiseta; PJ, los partidos en los que estuvo en la nómina.</p>
+<ul class="al-lista al-ficha">${alumnos.map((a) => `<li${a.pj ? ' class="al-nomina"' : ''}><span class="alin-dorsal${a.pj ? ' c-' + e(equipo.color) : ' al-sin'}">${a.pj ? (a.dorsal ?? '–') : ''}</span><span class="al-nombre">${e(a.nombre)}${a.capitan ? ' <abbr title="Capitán">(C)</abbr>' : ''}</span>${a.pj ? `<span class="al-pj">${a.pj} PJ</span>` : ''}${a.anotados ? `<span class="al-goles">${iconoDeporte(torneo.disciplina, null, 's')}${basquet ? `${a.anotados} pts` : a.anotados}</span>` : ''}${a.amarillas ? `<span class="al-tar"><i class="ic-tarjeta ic-amarilla" title="Amarillas"></i>${a.amarillas > 1 ? a.amarillas : ''}</span>` : ''}${a.rojas ? `<span class="al-tar"><i class="ic-tarjeta ic-roja" title="Rojas"></i>${a.rojas > 1 ? a.rojas : ''}</span>` : ''}</li>`).join('')}</ul>` : '';
   const cuerpo = `<section class="heroe-equipo c-fondo-${e(equipo.color)}">
 <div class="contenedor heroe-equipo-fila entra">
 ${escudo(equipo.nombre, equipo.sigla, equipo.color, 'xl', torneo?.nivel)}
@@ -236,14 +240,14 @@ ${escudo(equipo.nombre, equipo.sigla, equipo.color, 'xl', torneo?.nivel)}
 </div></section>
 <div class="contenedor seccion con-lateral">
 <div class="col-principal">
-<h2 class="titulo-seccion">${e(tituloPlantilla)}</h2>
+${listaCurso || `<h2 class="titulo-seccion">${e(tituloPlantilla)}</h2>
 ${jugadores.length ? `<div class="grilla-jugadores">${jugadores.filter((j) => j.activo).map((j) => {
     const an = anotacionesPor.get(j.id) || 0;
     const ta = tarjetasPor.get(j.id) || { amarillas: 0, rojas: 0 };
     const ini = j.nombre.split(/\s+/).map((x) => x[0]).join('').slice(0, 2).toUpperCase();
     return `<div class="jugador">${j.dorsal != null ? `<span class="j-dorsal">${j.dorsal}</span>` : ''}<span class="j-avatar c-${e(equipo.color)}">${e(ini)}</span><b>${e(j.nombre)}</b><span class="j-pos">${e([j.posicion, j.capitan ? 'Capitán' : ''].filter(Boolean).join(' · ') || 'Jugador')}</span>
 <span class="j-stats">${d.anotadores ? `<span>${an} ${an === 1 ? d.unidad.replace(/s$/, '') : d.unidad}</span>` : ''}${ta.amarillas ? `<span><span class="tarjeta-mini amarilla" aria-label="amarillas"></span>${ta.amarillas}</span>` : ''}${ta.rojas ? `<span><span class="tarjeta-mini roja" aria-label="rojas"></span>${ta.rojas}</span>` : ''}</span></div>`;
-  }).join('')}</div>` : vacio(equipo.exhibicion ? 'Equipo de exhibición.' : 'Aquí aparecerán los convocados y quienes anoten o reciban tarjetas.')}
+  }).join('')}</div>` : vacio(equipo.exhibicion ? 'Equipo de exhibición.' : 'Aquí aparecerán los convocados y quienes anoten o reciban tarjetas.')}`}
 <h2 class="titulo-seccion">PARTIDOS</h2>
 <div class="panel-lista">${partidos.length ? partidos.map((p) => filaPartido(p)).join('') : vacio('Sin partidos todavía.')}</div>
 </div>

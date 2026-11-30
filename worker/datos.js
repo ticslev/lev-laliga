@@ -152,6 +152,26 @@ export async function alumnosDelPartido(db, partidoId, equipoId) {
     GROUP BY a.id ORDER BY a.nombre_completo`, partidoId, equipoId);
 }
 
+// Ficha de equipo: todo el curso (nombre + inicial) con lo que lleva en el torneo:
+// partidos en nómina, goles o puntos, tarjetas, y camiseta/capitán si ya jugó.
+export async function alumnosDeFicha(db, equipoId) {
+  return todos(db, `SELECT a.id, a.nombre, COALESCE((SELECT n.camiseta FROM nominas n JOIN jugadores j2 ON j2.id = n.jugador_id
+        WHERE j2.alumno_id = a.id AND n.equipo_id = ?1 AND n.camiseta IS NOT NULL ORDER BY n.partido_id DESC LIMIT 1), MAX(j.dorsal)) AS dorsal,
+      MAX(j.capitan) AS capitan,
+      (SELECT COUNT(DISTINCT n.partido_id) FROM nominas n JOIN jugadores j2 ON j2.id = n.jugador_id WHERE j2.alumno_id = a.id AND n.equipo_id = ?1) AS pj,
+      COALESCE((SELECT SUM(ev.valor) FROM eventos ev JOIN jugadores j2 ON j2.id = ev.jugador_id
+        WHERE j2.alumno_id = a.id AND j2.equipo_id = ?1 AND ev.tipo = 'gol' AND ev.anulado = 0 AND ev.duplicado_de IS NULL
+          AND (ev.detalle IS NULL OR ev.detalle != 'autogol')), 0) AS anotados,
+      (SELECT COUNT(*) FROM eventos ev JOIN jugadores j2 ON j2.id = ev.jugador_id
+        WHERE j2.alumno_id = a.id AND j2.equipo_id = ?1 AND ev.tipo = 'amarilla' AND ev.anulado = 0 AND ev.duplicado_de IS NULL) AS amarillas,
+      (SELECT COUNT(*) FROM eventos ev JOIN jugadores j2 ON j2.id = ev.jugador_id
+        WHERE j2.alumno_id = a.id AND j2.equipo_id = ?1 AND ev.tipo = 'roja' AND ev.anulado = 0 AND ev.duplicado_de IS NULL) AS rojas
+    FROM alumnos a JOIN equipos q ON q.curso_id = a.curso_id
+    LEFT JOIN jugadores j ON j.alumno_id = a.id AND j.equipo_id = q.id
+    WHERE q.id = ?1 AND a.activo = 1
+    GROUP BY a.id ORDER BY a.nombre_completo`, equipoId);
+}
+
 // Alumnos activos del curso al que pertenece un equipo.
 export async function alumnosDelEquipo(db, equipoId) {
   return todos(db, `SELECT a.id, a.nombre, a.nombre_completo FROM alumnos a JOIN equipos q ON q.curso_id = a.curso_id

@@ -4,7 +4,7 @@ import { uno, todos } from './db.js';
 import { html, json, error, hoyEcuador, ahoraEcuador, e } from './util.js';
 import {
   torneosVisibles, torneoPorSlug, partidosDeTorneo, partidosEnJuego, proximosPartidos, ultimosResultados,
-  partidosDeEquipo, partido as leerPartido, estadoPartido, jugadoresDe, convocadosDe, alumnosDelPartido, posiciones, anotadores, fairPlay, suspendidos,
+  partidosDeEquipo, partido as leerPartido, estadoPartido, jugadoresDe, convocadosDe, alumnosDelPartido, alumnosDeFicha, posiciones, anotadores, fairPlay, suspendidos,
   disciplina, segundosReloj,
 } from './datos.js';
 
@@ -78,7 +78,8 @@ export async function rutaPublica(request, env, url) {
       return html(vistaPosiciones({ torneos, torneo, tabla, anotadoresLista, fair, susp, enVivo, posFinales }));
     }
     const equipos = torneo
-      ? await todos(db, `SELECT eq.*, (SELECT COUNT(*) FROM jugadores j WHERE j.equipo_id = eq.id AND j.activo = 1) AS jugadores
+      ? await todos(db, `SELECT eq.*, (SELECT COUNT(*) FROM jugadores j WHERE j.equipo_id = eq.id AND j.activo = 1) AS jugadores,
+            (SELECT COUNT(*) FROM alumnos a WHERE a.curso_id = eq.curso_id AND a.activo = 1) AS alumnos
           FROM equipos eq WHERE eq.torneo_id = ? ORDER BY eq.nombre`, torneo.id)
       : [];
     return html(vistaEquipos({ torneos, torneo, equipos, enVivo }));
@@ -101,6 +102,7 @@ export async function rutaPublica(request, env, url) {
       partidosEnJuego(db),
       equipo.curso_id ? uno(db, 'SELECT nivel, nombre FROM cursos WHERE id = ?', equipo.curso_id) : null,
     ]);
+    const alumnos = equipo.curso_id ? await alumnosDeFicha(db, equipo.id) : [];
     const i = tabla.findIndex((f) => f.id === equipo.id);
     // Plantilla: los convocados; si no hay, quienes ya anotaron o recibieron tarjetas.
     const convocados = jugadores.filter((j) => j.convocado && j.activo);
@@ -108,7 +110,8 @@ export async function rutaPublica(request, env, url) {
     const lista = convocados.length ? convocados : jugadores.filter((j) => conRegistro.has(j.id));
     return html(vistaEquipo({
       equipo, torneo, jugadores: lista, tituloPlantilla: convocados.length ? 'CONVOCADOS' : 'JUGADORES DESTACADOS',
-      curso: curso ? `${curso.nivel} ${curso.nombre}` : null,
+      curso: curso && !equipo.nombre.toLocaleUpperCase('es').startsWith(String(curso.nivel).toLocaleUpperCase('es') + ' ') ? `${curso.nivel} ${curso.nombre}` : null,
+      alumnos,
       partidos, fila: tabla[i], posicion: i >= 0 && tabla[i].pj ? tabla[i].pos : null,
       anotacionesPor: new Map(an.map((a) => [a.jugador_id, a.total])),
       tarjetasPor: new Map(ta.map((t) => [t.jugador_id, t])),
