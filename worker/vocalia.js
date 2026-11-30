@@ -8,6 +8,11 @@ import { puedeArbitrar, puedeVocalia, jugadorDeAlumno, quedarComo } from './arbi
 import { vistaVerificar, vistaCierre, vistaHoja } from './vistas/vocalia.js';
 
 const ESTADOS_TUTOR = new Set(['presente', 'delegado', 'no']);
+
+// Firmas que pide la hoja: sin vocal (2do a 7mo) no hay casilla de vocal.
+export function firmasDe(torneo) {
+  return llevaVocal(torneo) ? FIRMAS : FIRMAS.filter(([r]) => r !== 'vocal');
+}
 const TRAZO = /^[ML0-9 .-]{3,40000}$/;
 
 export async function rutaVocalia(request, env, url, yo, partidoId, pagina) {
@@ -19,7 +24,7 @@ export async function rutaVocalia(request, env, url, yo, partidoId, pagina) {
 
   if (pagina === 'hoja') {
     if (!puedeArbitrar(yo, p)) return redirigir('/panel/?error=' + encodeURIComponent('Tu rol no permite ver la hoja.'), 303);
-    return html(vistaHoja(await datosHoja(db, p, torneo)));
+    return html(vistaHoja({ ...(await datosHoja(db, p, torneo)), roles: firmasDe(torneo) }));
   }
   if (!puedeVocalia(yo, p, torneo)) {
     return redirigir('/panel/?error=' + encodeURIComponent('La hoja de vocalía la llena un vocal (o el árbitro si el nivel no lleva vocal).'), 303);
@@ -40,7 +45,7 @@ export async function rutaVocalia(request, env, url, yo, partidoId, pagina) {
   if (pagina === 'cierre') {
     if (request.method === 'POST') return accionCierre(db, request, yo, p, torneo);
     const datos = await datosHoja(db, p, torneo);
-    return html(vistaCierre({ yo, ...datos, nombres: await nombresParaFirmar(db, p, yo) }));
+    return html(vistaCierre({ yo, ...datos, nombres: await nombresParaFirmar(db, p, yo), roles: firmasDe(torneo) }));
   }
   return null;
 }
@@ -152,7 +157,7 @@ async function accionCierre(db, request, yo, p, torneo) {
       const nego = Boolean(d.nego);
       const trazo = nego ? null : String(d.trazo || '');
       if (!nego && !TRAZO.test(trazo)) return error('Dibuja la firma antes de guardar.');
-      if (nego && (rol === 'vocal')) return error('El vocal debe firmar la hoja.');
+      if (nego && rol === (llevaVocal(torneo) ? 'vocal' : 'arbitro')) return error(llevaVocal(torneo) ? 'El vocal debe firmar la hoja.' : 'El árbitro debe firmar la hoja.');
       await ejecutar(db, `INSERT INTO firmas (partido_id, rol, nombre, trazo, estado, fecha) VALUES (?, ?, ?, ?, ?, ?)
         ON CONFLICT (partido_id, rol) DO UPDATE SET nombre = excluded.nombre, trazo = excluded.trazo, estado = excluded.estado, fecha = excluded.fecha`,
         p.id, rol, textoCorto(d.nombre, 80), trazo, nego ? 'nego' : 'firmo', iso);
@@ -165,8 +170,10 @@ async function accionCierre(db, request, yo, p, torneo) {
       if (p.estado !== 'finalizado' && p.estado !== 'suspendido') return error('Primero termina el partido (o suspéndelo).', 409);
       const firmas = await todos(db, 'SELECT rol, estado FROM firmas WHERE partido_id = ?', p.id);
       const por = new Map(firmas.map((x) => [x.rol, x.estado]));
-      if (por.get('vocal') !== 'firmo') return error('Falta la firma del vocal.', 409);
-      const faltan = FIRMAS.filter(([r]) => !por.has(r)).map(([, t]) => t);
+      // Sin vocal (2do a 7mo) la hoja la llena y firma el árbitro.
+      const quien = llevaVocal(torneo) ? 'vocal' : 'arbitro';
+      if (por.get(quien) !== 'firmo') return error(`Falta la firma del ${quien === 'vocal' ? 'vocal' : 'árbitro'}.`, 409);
+      const faltan = firmasDe(torneo).filter(([r]) => !por.has(r)).map(([, t]) => t);
       if (faltan.length) return error(`Falta: ${faltan.join(', ')}. Si alguien no quiere firmar, marca “No firma” (Art. 12).`, 409);
       await ejecutar(db, `UPDATE partidos SET hoja_estado = 'cerrada', hoja_cerrada = ?, actualizado = ? WHERE id = ?`, iso, iso, p.id);
       if (p.estado === 'finalizado') await generarSanciones(db, p.id);

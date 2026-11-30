@@ -85,7 +85,8 @@ function tablaMarcador(p, m, d) {
 <tbody>${[['local', p.local_nombre, m.local, m.puntosLocal, p.penales_local], ['visita', p.visita_nombre, m.visita, m.puntosVisita, p.penales_visita]].map(([, nombre, por, pts, pen]) => `<tr><td class="izq"><b>${e(nombre)}</b></td>${por.map((x) => `<td>${x}</td>`).join('')}<td>${penales ? (pen ?? '—') : '—'}</td><td class="pts">${nombre === p.local_nombre ? p.goles_local : p.goles_visita}</td><td>${pts ?? '—'}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
-export function vistaCierre({ yo, p, torneo, d, marcador, novedades, firmas, nombres, barras, sinJugador, duplicados }) {
+export function vistaCierre({ yo, p, torneo, d, marcador, novedades, firmas, nombres, barras, sinJugador, duplicados, roles = FIRMAS }) {
+  const obligatorio = roles.some(([r]) => r === 'vocal') ? 'vocal' : 'arbitro';
   const cerrada = p.hoja_estado && p.hoja_estado !== 'abierta';
   const puede = !cerrada || yo.comite;
   const terminado = p.estado === 'finalizado' || p.estado === 'suspendido';
@@ -94,10 +95,10 @@ export function vistaCierre({ yo, p, torneo, d, marcador, novedades, firmas, nom
     return `<div class="firma-fila" data-rol="${rol}">
 <div class="firma-quien"><small>${e(etiqueta)}</small><b>${e(f?.nombre || nombres[rol] || '—')}</b></div>
 <div class="firma-estado">${f?.estado === 'firmo' ? trazoSvg(f) : f?.estado === 'nego' ? '<span class="firma-nego">Se negó a firmar</span>' : ''}</div>
-${puede ? `<div class="firma-acciones">${f ? `<button type="button" class="boton boton-chico boton-texto" data-borrar="${rol}">Cambiar</button>` : `<button type="button" class="boton boton-chico boton-morado" data-firmar="${rol}" data-nombre="${e(nombres[rol] || '')}" data-etiqueta="${e(etiqueta)}">Firmar</button>${rol !== 'vocal' ? `<button type="button" class="boton boton-chico boton-texto" data-nego="${rol}" data-nombre="${e(nombres[rol] || '')}">No firma</button>` : ''}`}</div>` : ''}
+${puede ? `<div class="firma-acciones">${f ? `<button type="button" class="boton boton-chico boton-texto" data-borrar="${rol}">Cambiar</button>` : `<button type="button" class="boton boton-chico boton-morado" data-firmar="${rol}" data-nombre="${e(nombres[rol] || '')}" data-etiqueta="${e(etiqueta)}">Firmar</button>${rol !== obligatorio ? `<button type="button" class="boton boton-chico boton-texto" data-nego="${rol}" data-nombre="${e(nombres[rol] || '')}">No firma</button>` : ''}`}</div>` : ''}
 </div>`;
   };
-  const listas = FIRMAS.filter(([r]) => firmas.has(r)).length;
+  const listas = roles.filter(([r]) => firmas.has(r)).length;
   const cuerpo = `<div class="mesa" id="mesa-cierre" data-partido="${p.id}">
 ${cabeceraMesa(p, torneo, cerrada ? 'HOJA CERRADA' : 'VOCALÍA · CIERRE', 'cierre')}
 ${cerrada ? `<p class="aviso aviso-ok">Hoja ${p.hoja_estado === 'validada' ? 'validada por el Comité' : 'cerrada y enviada al Comité'}${p.hoja_cerrada ? ' el ' + e(fechaCorta(local(p.hoja_cerrada))) : ''}. <a href="/arbitro/${p.id}/hoja/">Ver la hoja oficial</a></p>` : ''}
@@ -120,12 +121,12 @@ ${novedades.length ? `<ol class="mesa-novedades">${novedades.map((ev) => `<li><b
 <p class="nota-panel">Para agregar una novedad, vuelve al partido y toca “Novedad”.</p>
 </section>
 <section class="caja">
-<label class="campo"><span>Observaciones objetivas del vocal (hechos, sin opiniones · Art. 10)</span><textarea id="observaciones" rows="4" maxlength="2000"${puede ? '' : ' disabled'}>${e(p.observaciones || '')}</textarea></label>
+<label class="campo"><span>Observaciones objetivas del ${obligatorio === 'vocal' ? 'vocal' : 'árbitro'} (hechos, sin opiniones · Art. 10)</span><textarea id="observaciones" rows="4" maxlength="2000"${puede ? '' : ' disabled'}>${e(p.observaciones || '')}</textarea></label>
 ${puede ? '<button type="button" class="boton boton-claro" id="guardar-cierre">Guardar</button>' : ''}
 </section>
 <section class="caja">
-<div class="mesa-equipo-cab"><h3 class="subtitulo-caja">Firmas</h3><b>${listas} de ${FIRMAS.length}</b></div>
-${FIRMAS.map(fila).join('')}
+<div class="mesa-equipo-cab"><h3 class="subtitulo-caja">Firmas</h3><b>${listas} de ${roles.length}</b></div>
+${roles.map(fila).join('')}
 <p class="nota-panel">Si alguien no firma, queda constancia y la hoja sigue siendo válida (Art. 12).</p>
 </section>
 <div class="mesa-pie">
@@ -154,7 +155,7 @@ export function textoNovedad(ev) {
 
 // ---------- Hoja oficial para imprimir (Anexo 1) ----------
 
-export function vistaHoja({ p, torneo, d, marcador, novedades, nominas, firmas, arbitro, vocal, barras }) {
+export function vistaHoja({ p, torneo, d, marcador, novedades, nominas, firmas, arbitro, vocal, barras, roles = FIRMAS }) {
   const filas = (lista) => Array.from({ length: MAX_NOMINA }, (_, i) => {
     const j = lista[i];
     return `<tr><td class="c">${i + 1}</td><td>${j ? e(j.nombre) : ''}</td><td class="c">${j?.camiseta ?? ''}</td><td class="c">${j ? (d.faltas ? j.faltas : `${j.amarillas ? 'A' + (j.amarillas > 1 ? '×' + j.amarillas : '') : ''}${j.rojas ? ' R' : ''}`) : ''}</td><td class="c">${j && j.puntos ? j.puntos : ''}</td><td class="c">${j && j.cambios ? '✓' : ''}</td></tr>`;
@@ -206,7 +207,7 @@ ${novedades.length ? novedades.map((ev) => `<tr><td>${ev.minuto ?? ''}'</td><td>
 <table class="ho-tabla"><tr><th>OBSERVACIONES OBJETIVAS DEL VOCAL</th></tr><tr><td class="ho-alto">${e(p.observaciones || '')}${p.estado === 'suspendido' ? `<br>Partido suspendido: ${e(p.motivo_suspension || '')} (Art. 40).` : ''}</td></tr></table>
 <table class="ho-tabla"><tr><th>CONTROL DE BARRAS / SEGURIDAD</th></tr><tr><td class="ho-alto">${marca(0)} Sin novedad &nbsp; ${marca(1)} Advertencia &nbsp; ${marca(2)} Retiro &nbsp; ${marca(3)} Suspensión<br>Detalle: ${e(barras.detalle || '')}</td></tr></table>
 </div>
-<div class="ho-firmas">${FIRMAS.map(firma).join('')}<div class="ho-firma"><b>SELLO INSTITUCIONAL</b><div class="ho-trazo"></div><small></small></div></div>
+<div class="ho-firmas">${FIRMAS.map((r) => (roles.includes(r) ? firma(r) : `<div class="ho-firma"><b>VOCAL</b><div class="ho-trazo"><span>Sin vocal en este nivel</span></div><small></small></div>`)).join('')}<div class="ho-firma"><b>SELLO INSTITUCIONAL</b><div class="ho-trazo"></div><small></small></div></div>
 <p class="ho-pie">Entrega: el vocal remite esta hoja el mismo día al Comité Organizador o a Inspección.${p.hoja_cerrada ? ` Cerrada el ${e(fechaFija(local(p.hoja_cerrada)))}.` : ''} Firmas tomadas en el celular del vocal.</p>
 </main>
 </body>

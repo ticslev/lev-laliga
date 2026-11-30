@@ -85,7 +85,7 @@ function accionesMesa(p, yo) {
   const b = [];
   if (p.estado === 'programado' && conVocal && !p.verificado && (vocal || yo.editor)) b.push(`<a class="boton boton-chico boton-dorado" href="/arbitro/${p.id}/verificar/">Verificar</a>`);
   if (p.estado !== 'finalizado') b.push(`<a class="boton boton-chico boton-morado" href="/arbitro/${p.id}/">${vocal ? 'Anotar' : 'Arbitrar'}</a>`);
-  if (p.estado === 'finalizado' || p.estado === 'suspendido') b.push(`<a class="boton boton-chico boton-morado" href="/arbitro/${p.id}/${conVocal || yo.editor ? 'cierre/' : ''}">${conVocal ? 'Hoja' : 'Acta'}</a>`);
+  if (p.estado === 'finalizado' || p.estado === 'suspendido') b.push(`<a class="boton boton-chico boton-morado" href="/arbitro/${p.id}/cierre/">Hoja</a>`);
   return b.join('');
 }
 
