@@ -1,6 +1,6 @@
 // Plantilla común: cabecera, pie y piezas que se repiten (escudos, tarjetas de partido).
 import { e, fechaCorta } from '../util.js';
-import { ESTADOS, FASES, disciplina } from '../datos.js';
+import { ESTADOS, FASES, disciplina, minutoActual } from '../datos.js';
 import { simbolo, iconoDeporte, escudoSvg } from './logo.js';
 
 export const NOMBRE = 'La Liga Lev';
@@ -31,7 +31,7 @@ export function pagina({ titulo, actual = '', cuerpo, scripts = [], descripcion,
 <link rel="manifest" href="/_app/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/_app/icono-180.png">
 <link rel="stylesheet" href="/_app/estilos.css">
-${[...scripts, '/_app/comun.js'].map((s) => `<script src="${s}" defer></script>`).join('\n')}
+${[...scripts, '/_app/comun.js', ...(sinCabecera ? [] : ['/_app/cinta.js'])].map((s) => `<script src="${s}" defer></script>`).join('\n')}
 </head>
 <body class="${e(clase)}">
 <a class="saltar" href="#contenido">Saltar al contenido</a>
@@ -42,7 +42,8 @@ ${sinCabecera ? '' : `<header class="cabecera">
 <button type="button" class="mi-curso-chip" data-mi-curso hidden><span class="mc-sigla" aria-hidden="true">+</span><span class="mc-texto">Mi curso</span></button>
 <a class="boton-encargados" href="/panel/">Encargados</a>
 </div>
-</header>`}
+</header>
+<section class="cinta-res" id="cinta" aria-label="Resultados: en juego y jugados" hidden></section>`}
 <main id="contenido" class="${sinCabecera ? '' : 'principal'}">
 ${cuerpo}
 </main>
@@ -98,6 +99,29 @@ export function cuando(p, { hora = true } = {}) {
 }
 
 // Resultado anotado solo con el ganador (sin goles).
+// Cinta de resultados bajo el menú: partidos en juego y los ya jugados (más recientes primero).
+// Cada tarjeta lleva los cursos de los dos equipos para que el celular ponga primero los de "Mi curso".
+export function cintaResultados(lista, ahora = Date.now()) {
+  if (!lista.length) return '';
+  const tarjeta = (p) => {
+    const vivo = p.estado === 'en_vivo' || p.estado === 'entretiempo';
+    const sg = soloGanador(p);
+    const min = vivo && (p.reloj_inicio || p.reloj_base) ? minutoActual(p, ahora) : null;
+    const tope = (p.periodos || 2) * (p.minutos_periodo || 30) + 15; // reloj olvidado corriendo: no mostrar minutos absurdos
+    const estado = p.estado === 'entretiempo' ? 'Descanso' : vivo ? `En vivo${min && min <= tope ? ` ${min}'` : ''}` : 'Final';
+    const lado = (l) => {
+      const nombre = l === 'local' ? nombreLocal(p) : nombreVisita(p);
+      const gol = l === 'local' ? p.goles_local : p.goles_visita;
+      const gano = sg ? p.ganador === l : !vivo && (l === 'local' ? p.goles_local > p.goles_visita : p.goles_visita > p.goles_local);
+      return `<span class="ci-eq${gano ? ' ci-gano' : ''}">${escudo(p[`${l}_nombre`], p[`${l}_sigla`], p[`${l}_color`], 's', p.nivel)}${nombreFila(nombre)}<b class="ci-gol">${sg ? (p.ganador === l ? '✓' : '') : gol ?? ''}</b></span>`;
+    };
+    return `<a class="ci${vivo ? ' ci-vivo' : ''}" href="/partido/${p.id}/" data-cursos="${[p.local_curso, p.visita_curso].filter(Boolean).join(',')}">
+<span class="ci-arriba">${iconoDeporte(p.disciplina, p.rama, 's')}<span class="ci-estado">${vivo ? '<span class="punto-vivo" aria-hidden="true"></span>' : ''}${e(estado)}</span></span>
+${lado('local')}${lado('visita')}</a>`;
+  };
+  return `<div class="contenedor cinta-fila">${lista.map(tarjeta).join('')}<a class="ci ci-mas" href="/calendario/">Ver todos<span aria-hidden="true">›</span></a></div>`;
+}
+
 export function soloGanador(p) {
   return p.estado === 'finalizado' && !p.marcador;
 }

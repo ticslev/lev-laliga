@@ -17,6 +17,7 @@ import {
   vistaPortada, vistaReglamento, vistaFixture, vistaPosiciones, vistaEquipos, vistaEquipo, vistaPartido, vistaVivo, vistaTv, vistaEntrar, vista404, vistaCalendario,
 } from './vistas/publico.js';
 import { conectar } from './vivo.js';
+import { cintaResultados } from './vistas/base.js';
 
 // Día de juego que muestra la portada: el pedido (?dia=N), el de hoy, el próximo con partidos pendientes o el último.
 async function diaDeJuego(db, url) {
@@ -200,6 +201,19 @@ export async function apiPublica(request, env, url, ctx) {
         relojBase: p.reloj_base, relojInicio: p.reloj_inicio, periodo: p.periodo,
       })),
     });
+  }
+
+  // Cinta de resultados (bajo el menú): en juego y los últimos jugados.
+  if (ruta === '/api/cinta') {
+    const lista = await todos(db, `SELECT p.*, t.disciplina, t.nivel, t.rama, t.periodos, t.minutos_periodo,
+        l.nombre AS local_nombre, l.sigla AS local_sigla, l.color AS local_color, l.curso_id AS local_curso,
+        v.nombre AS visita_nombre, v.sigla AS visita_sigla, v.color AS visita_color, v.curso_id AS visita_curso
+      FROM partidos p JOIN torneos t ON t.id = p.torneo_id AND t.visible = 1
+      LEFT JOIN equipos l ON l.id = p.local_id LEFT JOIN equipos v ON v.id = p.visita_id
+      WHERE p.estado IN ('en_vivo','entretiempo','finalizado') AND p.local_id IS NOT NULL AND p.visita_id IS NOT NULL
+      ORDER BY p.estado IN ('en_vivo','entretiempo') DESC, COALESCE(p.fin_real, p.actualizado, p.fecha) DESC, p.id DESC LIMIT 20`);
+    const vivo = lista.some((p) => p.estado === 'en_vivo' || p.estado === 'entretiempo');
+    return json({ html: cintaResultados(lista), vivo }, 200, { 'Cache-Control': 'public, max-age=10' });
   }
 
   // Lista de cursos para elegir "Mi curso" (solo los que tienen equipos en el campeonato).

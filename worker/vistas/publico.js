@@ -94,12 +94,10 @@ function competencias(torneos) {
 // ---------- Portada ----------
 
 export function vistaPortada({ enJuego, proximos, resultados, torneos, destacado, tabla, anotadoresTop, dia }) {
-  const ticker = [...enJuego, ...resultados.slice(0, 4), ...proximos.slice(0, 4)].map(textoTicker);
   const principal = enJuego[0] || proximos[0] || resultados[0];
   // Competencias con su ícono (el del primer torneo de cada una).
   const disciplinas = [...new Map(torneos.map((t) => [competenciaDe(t), t])).entries()];
   const cuerpo = `
-${ticker.length ? `<div class="cinta" aria-label="Resultados y próximos partidos"><div class="cinta-pista">${[...ticker, ...ticker].map((t, i) => `<span${i >= ticker.length ? ' aria-hidden="true"' : ''}>${e(t)}</span>`).join('')}</div></div>` : ''}
 <section class="contenedor seccion-mi-curso" id="mi-curso" data-tiene-cursos="${torneos.length ? 1 : 0}" hidden></section>
 <section class="heroe">
 <div class="contenedor heroe-grid">

@@ -1155,3 +1155,24 @@ abbr { text-decoration: none; }
 .relato li.r-menor .r-min { font-size: 12.5px; }
 .ic-est { display: inline-grid; place-items: center; width: 22px; height: 22px; color: #b9aee0; flex: none; }
 .ic-est svg { width: 16px; height: 16px; }
+
+/* Cinta de resultados bajo el menú */
+.cinta-res { border-bottom: 1px solid rgba(255, 255, 255, .08); background: rgba(10, 6, 22, .55); }
+.cinta-fila { display: flex; gap: 8px; overflow-x: auto; padding-top: 8px; padding-bottom: 8px; scroll-snap-type: x proximity; scroll-padding-inline: 20px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.cinta-fila::-webkit-scrollbar { display: none; }
+.ci { flex: none; scroll-snap-align: start; display: flex; flex-direction: column; gap: 3px; width: 168px; padding: 7px 10px; border-radius: 12px; background: var(--superficie, #1d1436); border: 1px solid rgba(255, 255, 255, .08); color: #fff; text-decoration: none; font-size: 12px; }
+.ci:hover, .ci:focus-visible { border-color: rgba(245, 184, 46, .6); }
+.ci-vivo { border-color: rgba(240, 70, 90, .55); }
+.ci-mio { background: #2a1c52; border-color: var(--oro); }
+.ci-arriba { display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #b9aee0; }
+.ci-arriba .ic-dep { width: 16px; height: 16px; }
+.ci-vivo .ci-estado { color: #ff6b7d; }
+.ci-estado { display: inline-flex; align-items: center; gap: 5px; }
+.ci-eq { display: flex; align-items: center; gap: 6px; min-width: 0; color: #cfc6ee; }
+.ci-eq .escudo, .ci-eq .escudo-svg { width: 20px; height: 20px; flex: none; }
+.ci-eq .nf { flex: 1; min-width: 0; font-weight: 700; font-size: 12px; }
+.ci-eq .nf > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ci-eq .nf-grado { font-size: 9px; }
+.ci-gol { font-family: var(--titulo); font-size: 18px; color: #cfc6ee; min-width: 1.2ch; text-align: right; }
+.ci-gano, .ci-gano .ci-gol, .ci-vivo .ci-gol { color: #fff; }
+.ci-mas { width: auto; justify-content: center; align-items: center; flex-direction: row; gap: 6px; padding: 0 16px; font-weight: 700; color: var(--oro); }
