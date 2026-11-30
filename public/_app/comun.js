@@ -20,7 +20,7 @@
   }
 
   var miCurso = leer();
-  var chip = document.querySelector('[data-mi-curso]');
+  var chip = document.querySelector('.mi-curso-chip');
   var hoja = document.getElementById('hoja-cursos');
   var cursos = null;
 
@@ -52,6 +52,7 @@
         hoja.close();
         pintarChip();
         pintarSeccion();
+        avisarCambio();
       });
       cont.appendChild(b);
     });
@@ -71,11 +72,17 @@
     });
   }
 
-  if (chip) chip.addEventListener('click', abrir);
+  // Abre el selector cualquier elemento con data-mi-curso (la tarjeta de la cinta, "Cambiar", etc.).
+  document.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('[data-mi-curso]')) { e.preventDefault(); abrir(); }
+  });
+  function avisarCambio() {
+    try { window.dispatchEvent(new CustomEvent('laliga:mi-curso', { detail: miCurso })); } catch (e) { /* navegador antiguo */ }
+  }
   if (hoja) {
     document.getElementById('hc-buscar').addEventListener('input', function () { if (cursos) listaCursos(this.value); });
     document.getElementById('hc-quitar').addEventListener('click', function () {
-      miCurso = null; guardar(null); hoja.close(); pintarChip(); pintarSeccion();
+      miCurso = null; guardar(null); hoja.close(); pintarChip(); pintarSeccion(); avisarCambio();
     });
   }
 
@@ -106,17 +113,8 @@
   function pintarSeccion() {
     if (!seccion) return;
     seccion.textContent = '';
-    if (!miCurso) {
-      if (seccion.dataset.tieneCursos !== '1') { seccion.hidden = true; return; }
-      seccion.hidden = false;
-      var invita = crear('button', 'invita-curso');
-      invita.type = 'button';
-      invita.appendChild(crear('b', '', 'Elige tu curso'));
-      invita.appendChild(crear('span', '', 'Verás a qué hora juega hoy y en qué puesto va en cada tabla.'));
-      invita.addEventListener('click', abrir);
-      seccion.appendChild(invita);
-      return;
-    }
+    // Sin curso elegido, la invitación está en la cinta de arriba (primera tarjeta).
+    if (!miCurso) { seccion.hidden = true; return; }
     seccion.hidden = false;
     var caja = crear('div', 'panel-claro mc-caja');
     var cab = crear('div', 'seccion-cabeza');

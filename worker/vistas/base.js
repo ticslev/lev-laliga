@@ -39,7 +39,6 @@ ${sinCabecera ? '' : `<header class="cabecera">
 <div class="contenedor cabecera-fila">
 <a class="logo" href="/" aria-label="La Liga Lev, inicio">${simbolo(42)}<span class="logo-texto" aria-hidden="true"><small>LA LIGA</small>LEV</span></a>
 <nav class="nav" aria-label="Principal">${nav}<a href="/vivo/" class="nav-vivo${actual === 'vivo' ? ' activo' : ''}"${actual === 'vivo' ? ' aria-current="page"' : ''}>${enVivo ? '<span class="punto-vivo" aria-hidden="true"></span>' : ''}En vivo</a></nav>
-<button type="button" class="mi-curso-chip" data-mi-curso hidden><span class="mc-sigla" aria-hidden="true">+</span><span class="mc-texto">Mi curso</span></button>
 <a class="boton-encargados" href="/panel/">Encargados</a>
 </div>
 </header>
@@ -101,8 +100,21 @@ export function cuando(p, { hora = true } = {}) {
 // Resultado anotado solo con el ganador (sin goles).
 // Cinta de resultados bajo el menú: partidos en juego y los ya jugados (más recientes primero).
 // Cada tarjeta lleva los cursos de los dos equipos para que el celular ponga primero los de "Mi curso".
-export function cintaResultados(lista, ahora = Date.now()) {
-  if (!lista.length) return '';
+// Primera tarjeta de la cinta: "Elige tu curso" o el curso elegido con su puesto y su próximo partido.
+export function tarjetaMiCurso(mc) {
+  if (!mc) {
+    return `<button type="button" class="ci ci-curso ci-elegir" data-mi-curso><span class="ci-elegir-cab"><span class="ci-mas-ic" aria-hidden="true">+</span><b>Elige tu curso</b></span><span class="ci-elegir-txt">Sus partidos primero y su puesto en cada tabla</span></button>`;
+  }
+  return `<button type="button" class="ci ci-curso" data-mi-curso aria-label="Mi curso: ${e(mc.nivel)} ${e(mc.nombre)}. Cambiar">
+<span class="ci-curso-cab">MI CURSO<span>Cambiar ›</span></span>
+<span class="ci-curso-eq">${escudo(mc.equipo?.nombre || mc.nombre, mc.equipo?.sigla || '', mc.equipo?.color || 'gris', 's', mc.equipo?.nivel)}<span class="nf"><small class="nf-grado">${e(String(mc.nivel).toUpperCase())}</small><span>${e(String(mc.nombre).toUpperCase())}</span></span>${mc.puesto ? `<b class="ci-puesto">${mc.puesto}.º</b>` : ''}</span>
+<span class="ci-curso-prox">${mc.proximo ? `${mc.proximo.etiqueta === 'En vivo' ? '<span class="ci-vivo-txt">En vivo</span> ' : ''}<b>${e(mc.proximo.texto)}</b>${mc.proximo.rival ? ` vs ${e(mc.proximo.rival)}` : ''}` : 'Sin partidos pendientes'}</span>
+</button>`;
+}
+
+export function cintaResultados(lista, ahora = Date.now(), mc = null) {
+  const primera = tarjetaMiCurso(mc);
+  if (!lista.length) return `<div class="contenedor cinta-fila">${primera}</div>`;
   const tarjeta = (p) => {
     const vivo = p.estado === 'en_vivo' || p.estado === 'entretiempo';
     const sg = soloGanador(p);
@@ -119,7 +131,7 @@ export function cintaResultados(lista, ahora = Date.now()) {
 <span class="ci-arriba">${iconoDeporte(p.disciplina, p.rama, 's')}<span class="ci-estado">${vivo ? '<span class="punto-vivo" aria-hidden="true"></span>' : ''}${e(estado)}</span></span>
 ${lado('local')}${lado('visita')}</a>`;
   };
-  return `<div class="contenedor cinta-fila">${lista.map(tarjeta).join('')}<a class="ci ci-mas" href="/calendario/">Ver todos<span aria-hidden="true">›</span></a></div>`;
+  return `<div class="contenedor cinta-fila">${primera}${lista.map(tarjeta).join('')}<a class="ci ci-mas" href="/calendario/">Ver todos<span aria-hidden="true">›</span></a></div>`;
 }
 
 export function soloGanador(p) {

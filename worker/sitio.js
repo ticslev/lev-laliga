@@ -213,7 +213,44 @@ export async function apiPublica(request, env, url, ctx) {
       WHERE p.estado IN ('en_vivo','entretiempo','finalizado') AND p.local_id IS NOT NULL AND p.visita_id IS NOT NULL
       ORDER BY p.estado IN ('en_vivo','entretiempo') DESC, COALESCE(p.fin_real, p.actualizado, p.fecha) DESC, p.id DESC LIMIT 20`);
     const vivo = lista.some((p) => p.estado === 'en_vivo' || p.estado === 'entretiempo');
-    return json({ html: cintaResultados(lista), vivo }, 200, { 'Cache-Control': 'public, max-age=10' });
+    // "Mi curso" (si viene ?curso=): su equipo con el partido más cercano, su puesto y ese partido.
+    let mc = null;
+    const cursoId = Number(url.searchParams.get('curso')) || 0;
+    const curso = cursoId ? await uno(db, 'SELECT id, nivel, nombre FROM cursos WHERE id = ?', cursoId) : null;
+    if (curso) {
+      const equipos = await todos(db, `SELECT q.*, t.nivel AS torneo_nivel FROM equipos q JOIN torneos t ON t.id = q.torneo_id AND t.visible = 1
+        WHERE q.curso_id = ? ORDER BY t.orden`, curso.id);
+      let mejor = null;
+      for (const q of equipos) {
+        const prox = await uno(db, `${SELECT_LISTA} WHERE (p.local_id = ?1 OR p.visita_id = ?1) AND p.estado != 'finalizado'
+          ORDER BY p.estado IN ('en_vivo','entretiempo') DESC, p.fecha IS NULL, p.fecha, p.dia IS NULL, p.dia, p.hora LIMIT 1`, q.id);
+        const clave = !prox ? '9' : (prox.estado === 'en_vivo' || prox.estado === 'entretiempo' ? '0' : '1') + (prox.fecha || '9999') + String(prox.dia || 999).padStart(3, '0') + (prox.hora || '');
+        if (!mejor || clave < mejor.clave) mejor = { q, prox, clave };
+      }
+      if (mejor) {
+        const { q, prox } = mejor;
+        const torneo = await uno(db, 'SELECT * FROM torneos WHERE id = ?', q.torneo_id);
+        const fila = (await posiciones(db, torneo)).find((f) => f.id === q.id);
+        let proximo = null;
+        if (prox) {
+          const esLocal = prox.local_id === q.id;
+          const enJuegoP = prox.estado === 'en_vivo' || prox.estado === 'entretiempo';
+          const hoy = hoyEcuador();
+          const dias = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+          const f = prox.fecha ? new Date(prox.fecha.slice(0, 10) + 'T12:00:00Z') : null;
+          proximo = {
+            etiqueta: enJuegoP ? 'En vivo' : 'Próximo',
+            texto: enJuegoP ? (esLocal ? `${prox.goles_local}–${prox.goles_visita}` : `${prox.goles_visita}–${prox.goles_local}`)
+              : prox.fecha && prox.fecha.startsWith(hoy) ? `Hoy ${prox.hora || ''}`.trim()
+                : f ? `${dias[f.getUTCDay()]} ${f.getUTCDate()}${prox.hora ? ' · ' + prox.hora : ''}`
+                  : prox.dia ? `Día ${prox.dia}${prox.hora ? ' · ' + prox.hora : ''}` : 'Por definir',
+            rival: esLocal ? (prox.visita_sigla || prox.etiqueta_visita) : (prox.local_sigla || prox.etiqueta_local),
+          };
+        }
+        mc = { nivel: curso.nivel, nombre: curso.nombre, equipo: { nombre: q.nombre, sigla: q.sigla, color: q.color, nivel: q.torneo_nivel }, puesto: fila && fila.pj ? fila.pos : null, proximo };
+      } else mc = { nivel: curso.nivel, nombre: curso.nombre, equipo: null, puesto: null, proximo: null };
+    }
+    return json({ html: cintaResultados(lista, Date.now(), mc), vivo }, 200, { 'Cache-Control': 'public, max-age=10' });
   }
 
   // Lista de cursos para elegir "Mi curso" (solo los que tienen equipos en el campeonato).

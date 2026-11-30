@@ -98,7 +98,6 @@ export function vistaPortada({ enJuego, proximos, resultados, torneos, destacado
   // Competencias con su ícono (el del primer torneo de cada una).
   const disciplinas = [...new Map(torneos.map((t) => [competenciaDe(t), t])).entries()];
   const cuerpo = `
-<section class="contenedor seccion-mi-curso" id="mi-curso" data-tiene-cursos="${torneos.length ? 1 : 0}" hidden></section>
 <section class="heroe">
 <div class="contenedor heroe-grid">
 <div class="entra heroe-textos">
@@ -114,6 +113,7 @@ ${marcadorGrande(principal)}` : `<div class="tv-vacio"><b>Muy pronto</b><p>Cuand
 </div>
 </div>
 </section>
+<section class="contenedor seccion-mi-curso" id="mi-curso" data-tiene-cursos="${torneos.length ? 1 : 0}" hidden></section>
 
 ${dia ? `<section class="contenedor seccion" id="dia">
 <div class="tira-dias" role="list" aria-label="Días de juego">${dia.tira.map((d) => {

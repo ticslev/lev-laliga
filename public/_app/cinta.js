@@ -1,5 +1,6 @@
 // La Liga Lev — cinta de resultados bajo el menú: partidos en juego y los ya jugados.
-// Los de "Mi curso" van primero y resaltados. Se actualiza sola: cada 20 s si hay partidos en juego, si no cada 2 min.
+// La primera tarjeta es "Mi curso" (o «Elige tu curso»); sus partidos van primero y resaltados.
+// Queda fija bajo el menú y se recoge al bajar; al subir un poco, vuelve. Se actualiza sola: cada 20 s si hay partidos en juego, si no cada 2 min.
 (function () {
   'use strict';
   var caja = document.getElementById('cinta');
@@ -16,6 +17,7 @@
     if (!fila) return;
     var mio = miCurso();
     var tarjetas = Array.prototype.slice.call(fila.querySelectorAll('.ci[data-cursos]'));
+    var primera = fila.querySelector('.ci-curso');
     var mias = [];
     tarjetas.forEach(function (t) {
       var es = Boolean(mio) && t.dataset.cursos.split(',').indexOf(mio) >= 0;
@@ -23,15 +25,15 @@
       if (es) mias.push(t);
     });
     // Los de mi curso adelante, sin cambiar el orden entre ellos (en juego primero, luego los más recientes).
-    for (var i = mias.length - 1; i >= 0; i--) fila.insertBefore(mias[i], fila.firstChild);
+    var ancla = primera ? primera.nextSibling : fila.firstChild;
+    for (var i = 0; i < mias.length; i++) fila.insertBefore(mias[i], ancla);
   }
-
-  function reordenar() { if (ultimo) { caja.innerHTML = ultimo; ordenar(); } }
 
   function cargar() {
     clearTimeout(temporizador);
     if (document.hidden) { temporizador = setTimeout(cargar, 20000); return; }
-    fetch('/api/cinta', { cache: 'no-store' })
+    var mio = miCurso();
+    fetch('/api/cinta' + (mio ? '?curso=' + encodeURIComponent(mio) : ''), { cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
         if (!d) return;
@@ -44,6 +46,8 @@
           if (fila) fila.scrollLeft = desplazado;
         }
         caja.hidden = !d.html;
+        document.body.classList.toggle('con-cinta', Boolean(d.html));
+        medir();
         temporizador = setTimeout(cargar, d.vivo ? 20000 : 120000);
       })
       .catch(function () { temporizador = setTimeout(cargar, 60000); });
@@ -51,7 +55,27 @@
 
   document.addEventListener('visibilitychange', function () { if (!document.hidden) cargar(); });
   // Si cambian "Mi curso" en esta u otra pestaña, se reordena.
-  window.addEventListener('storage', function (e) { if (e.key === 'laliga-mi-curso') reordenar(); });
-  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-mi-curso], .hc-curso')) setTimeout(reordenar, 300); });
+  window.addEventListener('storage', function (e) { if (e.key === 'laliga-mi-curso') { ultimo = ''; cargar(); } });
+  window.addEventListener('laliga:mi-curso', function () { ultimo = ''; cargar(); });
+
+  // Fija bajo el menú; se recoge al bajar y vuelve al subir.
+  var cab = document.querySelector('.cabecera');
+  function medir() { if (cab) document.documentElement.style.setProperty('--alto-cab', cab.offsetHeight + 'px'); }
+  var previo = window.scrollY;
+  var esperando = false;
+  window.addEventListener('scroll', function () {
+    if (esperando) return;
+    esperando = true;
+    requestAnimationFrame(function () {
+      esperando = false;
+      var y = window.scrollY;
+      if (y > previo + 6 && y > 140) caja.classList.add('recogida');
+      else if (y < previo - 6 || y < 80) caja.classList.remove('recogida');
+      document.body.classList.toggle('cinta-recogida', caja.classList.contains('recogida'));
+      previo = y;
+    });
+  }, { passive: true });
+  window.addEventListener('resize', medir);
+  medir();
   cargar();
 })();

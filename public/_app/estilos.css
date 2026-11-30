@@ -1157,7 +1157,29 @@ abbr { text-decoration: none; }
 .ic-est svg { width: 16px; height: 16px; }
 
 /* Cinta de resultados bajo el menú */
-.cinta-res { border-bottom: 1px solid rgba(255, 255, 255, .08); background: rgba(10, 6, 22, .55); }
+.cinta-res { position: sticky; top: var(--alto-cab, 64px); z-index: 19; border-bottom: 1px solid var(--linea); background: rgba(18, 11, 36, .92); backdrop-filter: blur(8px); transition: transform .25s ease, opacity .2s ease; }
+.cinta-res.recogida { transform: translateY(-100%); opacity: 0; pointer-events: none; }
+body.con-cinta:not(.cinta-recogida) .cabecera { border-bottom-color: transparent; }
+.ci-vivo-txt { color: #ff6b7d; font-weight: 800; }
+body.con-cinta .cabecera-fila { padding-bottom: 6px; }
+.cinta-res .cinta-fila { padding-top: 2px; padding-bottom: 10px; }
+@media (prefers-reduced-motion: reduce) { .cinta-res { transition: none; } }
+/* Primera tarjeta: Mi curso */
+.ci.ci-curso { font: inherit; text-align: left; cursor: pointer; width: 196px; border: 1.5px solid var(--oro); background: linear-gradient(150deg, #3a2470, #24164a); }
+.ci-curso-cab { display: flex; justify-content: space-between; align-items: center; font-size: 10px; font-weight: 800; letter-spacing: .06em; color: var(--oro); }
+.ci-curso-cab span { color: #cfc6ee; font-weight: 700; letter-spacing: 0; }
+.ci-curso-eq { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ci-curso-eq .escudo, .ci-curso-eq .escudo-svg { width: 24px; height: 24px; flex: none; }
+.ci-curso-eq .nf { flex: 1; min-width: 0; font-weight: 800; font-size: 12.5px; }
+.ci-curso-eq .nf > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ci-puesto { font-family: var(--titulo); font-size: 20px; color: var(--oro); }
+.ci-curso-prox { font-size: 11px; color: #cfc6ee; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ci-curso-prox b { color: #fff; }
+.ci.ci-elegir { width: 176px; justify-content: center; gap: 4px; border-style: dashed; background: rgba(245, 184, 46, .1); }
+.ci-elegir-cab { display: flex; align-items: center; gap: 8px; }
+.ci-elegir-cab b { font-size: 14px; color: var(--oro); }
+.ci-mas-ic { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: var(--oro); color: #120b24; font-weight: 800; }
+.ci-elegir-txt { font-size: 11px; color: #cfc6ee; line-height: 1.3; }
 .cinta-fila { display: flex; gap: 8px; overflow-x: auto; padding-top: 8px; padding-bottom: 8px; scroll-snap-type: x proximity; scroll-padding-inline: 20px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .cinta-fila::-webkit-scrollbar { display: none; }
 .ci { flex: none; scroll-snap-align: start; display: flex; flex-direction: column; gap: 3px; width: 168px; padding: 7px 10px; border-radius: 12px; background: var(--superficie, #1d1436); border: 1px solid rgba(255, 255, 255, .08); color: #fff; text-decoration: none; font-size: 12px; }
