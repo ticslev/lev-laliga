@@ -29,10 +29,19 @@ ${items.length ? `<button type="button" class="boton-grande pub-todas" id="pub-t
 <button type="button" class="pub-mini" data-ver="${n}" aria-label="Ver la imagen de ${e([it.cursoTexto, it.equipo.nombre].filter(Boolean).join(' '))}"><span class="pub-cargando">…</span></button>
 <div class="pub-texto"><b>${e([it.cursoTexto, it.equipo.nombre].filter(Boolean).join(' · '))}</b>
 <span class="pub-resumen">${iconoDeporte(it.partidos[0].disciplina, it.partidos[0].rama, 's')} ${e(resumen(it))}</span>
-<div class="pub-acciones"><button type="button" class="boton boton-chico pub-compartir" data-compartir="${n}">Compartir</button><button type="button" class="boton boton-chico boton-claro" data-descargar="${n}">Descargar</button>
+<div class="pub-acciones"><button type="button" class="boton boton-chico pub-compartir" data-compartir="${n}">Compartir</button><button type="button" class="boton boton-chico boton-claro" data-mensaje="${n}">Mensaje</button><button type="button" class="boton boton-chico boton-claro" data-descargar="${n}">Descargar</button>
 <span class="pub-estado pub-${it.estado}" data-estado="${n}">${it.estado === 'enviado' ? '✓ Enviado' : it.estado === 'cambio' ? 'Cambió: reenviar' : ''}</span></div></div>
 </article>`).join('') || '<p class="vacio-panel">No hay partidos de paralelos en este día.</p>'}</div>
 <dialog class="hoja pub-grande" id="pub-grande"><form method="dialog" class="hoja-caja"><img id="pub-grande-img" alt=""><div class="hoja-pie"><button value="cerrar" class="boton boton-claro">Cerrar</button></div></form></dialog>
+<dialog class="hoja pub-mensaje" id="pub-mensaje" aria-labelledby="pub-msj-titulo"><form method="dialog" class="hoja-caja">
+<h2 id="pub-msj-titulo" class="hoja-titulo">Mensaje</h2>
+<p class="nota">Para el grupo de WhatsApp de padres de familia y docentes del curso. Puedes editarlo; <b>Compartir</b> lo envía junto con la imagen.</p>
+<textarea id="pub-msj-texto" rows="14" aria-label="Mensaje de WhatsApp"></textarea>
+<div class="pub-msj-acciones"><button type="button" class="boton pub-compartir" id="pub-msj-compartir">Compartir con la imagen</button>
+<button type="button" class="boton boton-claro" id="pub-msj-copiar">Copiar mensaje</button>
+<button type="button" class="boton boton-claro" id="pub-msj-wa">Abrir WhatsApp (solo texto)</button></div>
+<div class="hoja-pie"><button type="button" class="boton-texto" id="pub-msj-restaurar">Volver al mensaje original</button><button value="cerrar" class="boton boton-claro">Cerrar</button></div>
+</form></dialog>
 <div class="toast" id="toast" role="status" hidden><span id="toast-texto"></span></div>
 <script type="application/json" id="datos-publicaciones">${JSON.stringify({
     modo, clave, formato, dia: dia.numero, fechaDia: dia.fecha, hoy, semanaTexto, items, qrSitio,

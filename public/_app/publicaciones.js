@@ -189,17 +189,53 @@
     var base = (D.formato === 'historia' ? 'Semana' : 'Dia' + D.dia) + '_' + quien(it).replace(/ /g, '_');
     return base.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '_') + '.png';
   }
+  // Mensaje para el grupo de WhatsApp de padres y docentes del curso (con formato de WhatsApp).
+  // Se puede editar antes de enviar; lo editado queda en it.mensaje.
+  function lineaPartido(q, conFecha) {
+    var bola = q.disciplina === 'basquet' ? '🏀' : '⚽';
+    return bola + ' *' + q.competencia + '* vs ' + q.rival.nombre + '\n' +
+      (conFecha ? '📅 ' + (q.fecha ? titulo(q.fechaTexto) : 'Día de juego ' + q.dia) + '\n' : '') +
+      '🕑 ' + (q.hora || 'Hora por confirmar') + '\n' +
+      '📍 ' + (q.cancha || 'Cancha por confirmar');
+  }
   function textoDe(n) {
-    var it = D.items[n], p = it.partidos[0];
-    var bola = p.disciplina === 'basquet' ? '🏀' : '⚽';
+    var it = D.items[n];
+    if (it.mensaje != null) return it.mensaje;
+    var saludo = 'Estimados padres de familia y docentes de *' + quien(it) + '*:';
+    var cierre = '\n\nRecuerden: el equipo llega 10 minutos antes, con la camiseta del curso, pantaloneta negra y zapatos deportivos (sin relojes, cadenas ni aretes). ' +
+      '¡Alentemos con respeto! 💪';
     if (D.formato === 'historia') {
-      return 'Esta semana juega ' + quien(it) + ':\n' + it.partidos.map(function (q) {
-        return (q.disciplina === 'basquet' ? '🏀 ' : '⚽ ') + q.competencia + ' vs ' + q.rival.nombre + ' · ' + (q.fecha ? q.fechaTexto : 'día de juego ' + q.dia) + ' · ' + q.hora + ' · ' + q.cancha;
-      }).join('\n') + '\nSíguelos en vivo: laliga.lev.edu.ec';
+      return '🏆 *La Liga Lev* · Semana del ' + (D.semanaTexto || '') + '\n\n' + saludo + '\nEsta semana juega nuestro curso:\n\n' +
+        it.partidos.map(function (q) { return lineaPartido(q, true); }).join('\n\n') + cierre +
+        '\n\nResultados y partidos en vivo: https://laliga.lev.edu.ec';
     }
-    var cuando = p.fecha ? p.fechaTexto : 'día de juego ' + p.dia;
-    return '¡' + titulo(relativo(p.fecha).toLowerCase()) + ' ' + quien(it) + '! ' + bola + ' ' + p.competencia + ' vs ' + p.rival.nombre +
-      ' · ' + cuando + ' · ' + p.hora + ' · ' + p.cancha + '. Síguelo en vivo: ' + p.url;
+    var p = it.partidos[0];
+    var cuando = relativo(p.fecha) === 'HOY JUEGA' ? '¡Hoy juega nuestro curso!' : relativo(p.fecha) === 'MAÑANA JUEGA' ? '¡Mañana juega nuestro curso!' : 'Juega nuestro curso:';
+    return '🏆 *La Liga Lev* · Día de juego ' + p.dia + '\n\n' + saludo + '\n' + cuando + '\n\n' +
+      it.partidos.map(function (q) { return lineaPartido(q, true); }).join('\n\n') + cierre +
+      '\n\nSigan el partido en vivo: ' + p.url;
+  }
+
+  // ---------- Mensaje: ver, editar, copiar y abrir WhatsApp ----------
+  var abierto = null;
+  function abrirMensaje(n) {
+    abierto = n;
+    var it = D.items[n];
+    $('pub-msj-titulo').textContent = 'Mensaje para ' + quien(it);
+    $('pub-msj-texto').value = textoDe(n);
+    $('pub-mensaje').showModal();
+    $('pub-msj-texto').scrollTop = 0; $('pub-msj-texto').setSelectionRange(0, 0);
+  }
+  function guardarMensaje() {
+    if (abierto == null) return;
+    var v = $('pub-msj-texto').value;
+    var it = D.items[abierto];
+    delete it.mensaje;
+    if (v !== textoDe(abierto)) it.mensaje = v;
+  }
+  function copiar(texto, listo) {
+    if (navigator.clipboard) navigator.clipboard.writeText(texto).then(function () { aviso(listo); }, function () { aviso('No se pudo copiar: selecciona el texto y cópialo.', true); });
+    else aviso('Selecciona el texto y cópialo.', true);
   }
 
   // ---------- Vistas previas ----------
@@ -243,6 +279,8 @@
       var archivo = new File([blob], nombreArchivo(n), { type: 'image/png' });
       var texto = textoDe(n);
       if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+        // Algunos celulares (sobre todo iPhone) pegan solo la imagen: el mensaje queda copiado para pegarlo abajo.
+        if (navigator.clipboard) navigator.clipboard.writeText(texto).catch(function () {});
         return navigator.share({ files: [archivo], text: texto }).then(function () { marcar(n); }, function (e) {
           if (e && e.name !== 'AbortError') aviso('No se pudo compartir: ' + e.message, true);
         });
@@ -250,14 +288,26 @@
       // Computador: se descarga la imagen y se copia el texto para pegarlo en WhatsApp Web o el correo.
       descargarBlob(blob, archivo.name);
       if (navigator.clipboard) navigator.clipboard.writeText(texto).catch(function () {});
-      aviso('Imagen descargada y texto copiado. Pégalo en WhatsApp o en el correo.');
+      aviso('Imagen descargada y mensaje copiado. Adjunta la imagen en WhatsApp Web y pega el mensaje.');
       marcar(n);
     });
   }
 
+  var dlg = $('pub-mensaje');
+  if (dlg) dlg.addEventListener('close', guardarMensaje);
+
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest('button');
     if (!b) return;
+    if (b.dataset.mensaje !== undefined) { abrirMensaje(Number(b.dataset.mensaje)); return; }
+    if (b.id === 'pub-msj-copiar') { guardarMensaje(); copiar($('pub-msj-texto').value, 'Mensaje copiado. Pégalo en el chat del curso.'); return; }
+    if (b.id === 'pub-msj-wa') {
+      guardarMensaje();
+      window.open('https://wa.me/?text=' + encodeURIComponent($('pub-msj-texto').value), '_blank', 'noopener');
+      return;
+    }
+    if (b.id === 'pub-msj-restaurar') { delete D.items[abierto].mensaje; $('pub-msj-texto').value = textoDe(abierto); return; }
+    if (b.id === 'pub-msj-compartir') { guardarMensaje(); $('pub-mensaje').close(); compartir(abierto); return; }
     if (b.dataset.compartir) compartir(Number(b.dataset.compartir));
     else if (b.dataset.descargar) {
       var n = Number(b.dataset.descargar);
