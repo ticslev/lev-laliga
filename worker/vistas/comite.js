@@ -1,6 +1,6 @@
 // Vistas del Comité Organizador y de la asignación de árbitros y vocales.
 import { e, fechaCorta } from '../util.js';
-import { panelPagina, campo, opciones } from './panel.js';
+import { panelPagina, campo, opciones, textoSemana } from './panel.js';
 import { ROLES } from '../auth.js';
 import { FASES } from '../datos.js';
 import { llevaVocal } from '../reglamento.js';
@@ -18,7 +18,7 @@ export function vistaAsignar({ yo, dias, dia, partidos, personas, aviso, errorTe
   const ant = i > 0 ? dias[i - 1] : null;
   const sig = i >= 0 && i < dias.length - 1 ? dias[i + 1] : null;
   const cuerpo = `
-<p class="nota-panel">El Comité designa un árbitro y un vocal para cada partido (Art. 6). La asignación es opcional: si alguien no puede ir, cualquier árbitro o vocal registrado toma el partido desde su celular y queda a su nombre. El vocal es obligatorio en Básica Superior y Bachillerato; de 2do a 7mo todo lo registra el árbitro. Las personas aparecen aquí cuando tienen rol en <a href="/panel/usuarios/">Usuarios y roles</a>.</p>
+<p class="nota-panel">El Comité designa un árbitro y un vocal para cada partido (Art. 6). La asignación es opcional: si alguien no puede ir, cualquier árbitro o vocal registrado toma el partido desde su celular y queda a su nombre. El vocal es obligatorio en Básica Superior y Bachillerato; de 2do a 7mo es opcional (por ejemplo, para llevar las estadísticas) y, si no hay, todo lo registra el árbitro. Las personas aparecen aquí cuando tienen rol en <a href="/panel/usuarios/">Usuarios y roles</a>.</p>
 ${dia ? `<nav class="dia-nav" aria-label="Días de juego">${ant ? `<a href="/panel/asignar/?dia=${ant.numero}">‹ Día ${ant.numero}</a>` : '<span></span>'}
 <form method="get" class="dia-elegir"><select name="dia" aria-label="Día de juego">${dias.map((d) => `<option value="${d.numero}"${d.numero === dia.numero ? ' selected' : ''}>Día ${d.numero}${d.fecha ? ' · ' + e(fechaCorta(d.fecha, { hora: false })) : ''}${d.sin_arbitro ? ` · ${d.sin_arbitro} sin árbitro` : ''}</option>`).join('')}</select><button class="boton boton-chico boton-claro">Ir</button></form>
 ${sig ? `<a href="/panel/asignar/?dia=${sig.numero}">Día ${sig.numero} ›</a>` : '<span></span>'}</nav>
@@ -27,7 +27,7 @@ ${sig ? `<a href="/panel/asignar/?dia=${sig.numero}">Día ${sig.numero} ›</a>`
 ${partidos.map((p) => `<div class="asig-fila">
 <div class="asig-partido">${iconoDeporte(p.disciplina, p.rama, 'm')}<b>${e(nombrePartido(p))}</b><small>${e(p.hora || '')} · ${e(p.lugar || 'Sin cancha')} · ${e(p.torneo_nombre)}${p.fase !== 'grupos' ? ' · ' + e(FASES[p.fase]) : ''}</small></div>
 <label class="campo"><span>Árbitro</span><select name="a_${p.id}">${lista(p.arbitro_email, false)}</select></label>
-${llevaVocal(p) ? `<label class="campo"><span>Vocal</span><select name="v_${p.id}">${lista(p.vocal_email, true)}</select></label>` : `<input type="hidden" name="v_${p.id}" value="${e(p.vocal_email || '')}"><p class="nota-panel asig-sin">Sin vocal: lo registra el árbitro</p>`}
+<label class="campo"><span>${llevaVocal(p) ? 'Vocal' : 'Vocal (opcional)'}</span><select name="v_${p.id}">${lista(p.vocal_email, true)}</select></label>
 </div>`).join('') || '<p class="vacio-panel">Este día no tiene partidos.</p>'}
 ${partidos.length ? '<button class="boton boton-morado">Guardar asignaciones</button>' : ''}
 </form>` : '<p class="vacio-panel">Todavía no hay días de juego. Importa el campeonato primero.</p>'}`;
@@ -36,17 +36,28 @@ ${partidos.length ? '<button class="boton boton-morado">Guardar asignaciones</bu
 
 // ---------- Comité ----------
 
-export function vistaComite({ yo, vista, hojas, validadas, vigentes, resueltas, reclamos, suspendidos, sorteos, origenes, aviso, errorTexto }) {
+export function vistaComite({ yo, vista, hojas, validadas, vigentes, resueltas, reclamos, suspendidos, sorteos, fechas = [], origenes, aviso, errorTexto }) {
   const pendientesReclamos = reclamos.filter((r) => r.estado === 'pendiente').length;
   const pestanas = [
     ['hojas', 'Hojas por revisar', hojas.length],
+    ['fechas', 'Fechas por confirmar', fechas.length],
     ['sanciones', 'Suspensiones', vigentes.length],
     ['reclamos', 'Reclamos', pendientesReclamos],
     ['suspendidos', 'Partidos suspendidos', suspendidos.length],
     ['sorteos', 'Sorteos', null],
   ];
   let contenido = '';
-  if (vista === 'hojas') {
+  if (vista === 'fechas') {
+    // Agrupadas por semana (lunes), con "Confirmar semana" que publica las fechas como definitivas.
+    const lunesDe = (f) => { const d = new Date(f + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
+    const semanas = [...new Set(fechas.map((d) => lunesDe(d.fecha)))];
+    contenido = `<p class="nota-panel">Un editor programó estos días de juego. Mientras no los confirmes, el sitio público los muestra con la etiqueta “Fecha por confirmar”. Al confirmar, las publicaciones de esos partidos aparecen como “Cambió: reenviar” para enviar la versión definitiva.</p>
+${semanas.map((l) => `<section class="caja sem-grupo"><div class="sem-cab"><h2 class="subtitulo-caja">${textoSemana(l)}</h2>
+<form method="post" action="/panel/dias/"><input type="hidden" name="accion" value="confirmar_semana"><input type="hidden" name="lunes" value="${l}"><button class="boton boton-chico boton-morado">Confirmar semana</button></form>
+<a class="boton boton-chico boton-claro" href="/panel/dias/?semana=${l}">Revisar o cambiar</a></div>
+${fechas.filter((d) => lunesDe(d.fecha) === l).map((d) => `<div class="pp-fila"><span class="pp-fecha">${e(fechaCorta(d.fecha))}</span><span class="pp-partido"><b>Día de juego ${d.numero}</b><small>${d.partidos} ${d.partidos === 1 ? 'partido' : 'partidos'} por jugar</small></span>
+<span class="pp-acciones"><a class="boton boton-chico boton-claro" href="/panel/dias/${d.numero}/">Ver partidos</a></span></div>`).join('')}</section>`).join('') || '<p class="vacio-panel">No hay fechas por confirmar.</p>'}`;
+  } else if (vista === 'hojas') {
     contenido = `<div class="caja">${hojas.map((p) => `<div class="pp-fila">
 <span class="pp-fecha">N.º ${p.id}</span>
 <span class="pp-partido"><b>${e(p.local_nombre)} <span class="pp-marcador">${p.goles_local} – ${p.goles_visita}</span> ${e(p.visita_nombre)}</b><small>${e(p.torneo_nombre)} · ${e(cuandoPartido(p))}${p.incomparecencia ? ' · incomparecencia' : ''}${p.estado === 'suspendido' ? ' · suspendido' : ''}</small></span>

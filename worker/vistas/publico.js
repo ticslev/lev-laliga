@@ -1,6 +1,6 @@
 // Páginas públicas: portada, fixture, posiciones, equipos, partido, en vivo, modo TV.
 import { e, fechaCorta, hoyEcuador, ahoraEcuador } from '../util.js';
-import { pagina, escudo, filaPartido, tarjetaPartido, centroMarcador, etiquetaEstado, vacio, nombreLocal, nombreVisita, nombreGrande, cuando, soloGanador } from './base.js';
+import { pagina, escudo, filaPartido, tarjetaPartido, centroMarcador, etiquetaEstado, vacio, nombreLocal, nombreVisita, nombreGrande, cuando, soloGanador, chipPorConfirmar, fechaPorConfirmar } from './base.js';
 import { simbolo, iconoDeporte } from './logo.js';
 import { disciplina, DISCIPLINAS, FASES, EN_JUEGO, segundosReloj, porGrupo } from '../datos.js';
 import { textoOrden, CAPITULOS, EN_CANCHA, CATEGORIAS } from '../reglamento.js';
@@ -119,9 +119,10 @@ ${dia ? `<section class="contenedor seccion" id="dia">
 <div class="tira-dias" role="list" aria-label="Días de juego">${dia.tira.map((d) => {
     const etq = d.fecha ? fechaCorta(d.fecha, { hora: false }) : 'Sin fecha';
     const [sem, num] = d.fecha ? [etq.split(' ')[0], d.fecha.slice(8, 10).replace(/^0/, '')] : ['Día', String(d.numero)];
-    return `<a role="listitem" class="tira-dia" href="/?dia=${d.numero}#dia"${d.numero === dia.numero ? ' aria-current="date"' : ''}><span>${e(['Hoy', 'Mañana', 'Ayer'].includes(etq) ? etq : sem)}</span><b>${e(num)}</b><small>Día ${d.numero}</small></a>`;
+    const pend = d.pendientes > 0 && !d.confirmada;
+    return `<a role="listitem" class="tira-dia${pend ? ' tira-pend' : ''}" href="/?dia=${d.numero}#dia"${d.numero === dia.numero ? ' aria-current="date"' : ''}${pend ? ` aria-label="Día ${d.numero}, fecha por confirmar"` : ''}><span>${e(['Hoy', 'Mañana', 'Ayer'].includes(etq) ? etq : sem)}</span><b>${e(num)}</b><small>${pend ? '<i class="punto-pend" aria-hidden="true"></i>por confirmar' : `Día ${d.numero}`}</small></a>`;
   }).join('')}<a class="tira-dia tira-mas" href="/calendario/#dia-${dia.numero}"><span>Ver</span><b>+</b><small>todos</small></a></div>
-<div class="seccion-cabeza"><h2 class="titulo-seccion">${dia.hoy ? 'HOY' : 'DÍA ' + dia.numero} · ${dia.partidos.length} PARTIDOS</h2><span class="nota-dia">${dia.fecha ? e(fechaCorta(dia.fecha, { hora: false })) : 'Fecha por definir'}</span></div>
+<div class="seccion-cabeza"><h2 class="titulo-seccion">${dia.hoy ? 'HOY' : 'DÍA ' + dia.numero} · ${dia.partidos.length} PARTIDOS</h2><span class="nota-dia">${dia.fecha ? e(fechaCorta(dia.fecha, { hora: false })) : 'Día de juego ' + dia.numero}${dia.pendientes > 0 && !dia.confirmada ? ' <span class="chip-confirmar">Fecha por confirmar</span>' : ''}</span></div>
 <div class="panel-lista">${dia.partidos.map((p) => filaPartido(p, { mostrarTorneo: true })).join('')}</div>
 </section>` : `<section class="contenedor seccion">
 <div class="seccion-cabeza"><h2 class="titulo-seccion">PRÓXIMOS PARTIDOS</h2><a href="/fixture/">Todo el fixture →</a></div>
@@ -283,7 +284,7 @@ export function vistaPartido({ estado, p, jugadoresLocal, jugadoresVisita, alumn
 <div class="ph-arriba"><span data-estado>${etiquetaEstado(p)}</span><span>${iconoDeporte(p.disciplina, p.rama, 'm')} ${e(p.competencia || d.nombre)} · ${e(p.nivel || p.torneo_nombre)}${p.lugar ? ' · ' + e(p.lugar) : ''}${p.fase !== 'grupos' ? ' · ' + e(FASES[p.fase]) : p.jornada ? ' · Jornada ' + p.jornada : ''}</span></div>
 <div class="marcador-grande marcador-partido">
 <a class="mg-equipo" href="${p.local_id ? `/equipos/${p.local_id}/` : '#'}">${escudo(p.local_nombre, p.local_sigla, p.local_color, 'xl', p.nivel)}<b>${nombreGrande(nombreLocal(p))}</b></a>
-<div class="mg-centro"><span class="mg-goles" id="marcador">${p.estado === 'programado' ? `<small>${e(cuando(p))}</small>` : soloGanador(p) ? `<small>${p.ganador === 'empate' ? 'EMPATE' : 'GANÓ ' + e((p.ganador === 'local' ? nombreLocal(p) : nombreVisita(p)).toUpperCase())}</small>` : `${p.goles_local} <i>–</i> ${p.goles_visita}`}</span><span id="reloj" class="reloj"></span><span id="periodo" class="periodo"></span></div>
+<div class="mg-centro"><span class="mg-goles" id="marcador">${p.estado === 'programado' ? `<small>${e(cuando(p))}</small>${chipPorConfirmar(p)}` : soloGanador(p) ? `<small>${p.ganador === 'empate' ? 'EMPATE' : 'GANÓ ' + e((p.ganador === 'local' ? nombreLocal(p) : nombreVisita(p)).toUpperCase())}</small>` : `${p.goles_local} <i>–</i> ${p.goles_visita}`}</span><span id="reloj" class="reloj"></span><span id="periodo" class="periodo"></span></div>
 <a class="mg-equipo" href="${p.visita_id ? `/equipos/${p.visita_id}/` : '#'}">${escudo(p.visita_nombre, p.visita_sigla, p.visita_color, 'xl', p.nivel)}<b>${nombreGrande(nombreVisita(p))}</b></a>
 </div>
 <p class="conexion" id="conexion" hidden></p>
@@ -311,6 +312,14 @@ ${seccionAlumnos || (jugadoresLocal.length || jugadoresVisita.length ? `<section
 
 // ---------- Calendario por día de juego ----------
 
+const MESES_CAL = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+function lunesDe(fecha) { const d = new Date(fecha.slice(0, 10) + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); }
+function textoSemanaCal(lunes) {
+  const a = new Date(lunes + 'T12:00:00Z'); const b = new Date(lunes + 'T12:00:00Z'); b.setUTCDate(b.getUTCDate() + 4);
+  return a.getUTCMonth() === b.getUTCMonth() ? `Semana del ${a.getUTCDate()} al ${b.getUTCDate()} de ${MESES_CAL[b.getUTCMonth()]}`
+    : `Semana del ${a.getUTCDate()} de ${MESES_CAL[a.getUTCMonth()]} al ${b.getUTCDate()} de ${MESES_CAL[b.getUTCMonth()]}`;
+}
+
 export function vistaCalendario({ dias, enVivo, competenciasLista, filtro }) {
   const hoy = hoyEcuador();
   const actual = dias.find((d) => d.partidos.some((p) => p.estado !== 'finalizado' && p.estado !== 'suspendido')) || dias[dias.length - 1];
@@ -320,12 +329,23 @@ ${competenciasLista.map((c) => `<a class="pastilla" href="/calendario/?c=${encod
   const cuerpo = `<div class="contenedor seccion">
 <div class="cabeza-pagina"><div><p class="sobretitulo">Todos los partidos por día de juego</p><h1 class="titulo-pagina">CALENDARIO</h1></div>${actual ? `<a class="boton boton-oro" href="#dia-${actual.numero}">Ir al día ${actual.numero}</a>` : ''}</div>
 ${filtros}
-<p class="nota">Si un día no se juega (lluvia o feriado), sus partidos pasan al siguiente día de clases y las fechas se actualizan aquí.</p>
-${dias.length ? dias.map((d) => {
+<p class="nota">Las fechas se programan por semana. Mientras el Comité Organizador no las confirma, salen con la etiqueta <span class="chip-confirmar">Por confirmar</span>. Si un día no se juega (lluvia o feriado), sus partidos pasan al siguiente día de clases.</p>
+${dias.length ? dias.map((d, i) => {
     const terminado = d.partidos.every((p) => p.estado === 'finalizado');
+    // Encabezado de semana (lunes a viernes) cuando cambia; los días sin fecha van en "Por programar".
+    const semanaDe = (x) => (x.fecha ? lunesDe(x.fecha) : 'sin');
+    let cab = '';
+    if (i === 0 || semanaDe(dias[i - 1]) !== semanaDe(d)) {
+      const deLaSemana = dias.filter((x) => semanaDe(x) === semanaDe(d));
+      const pendiente = deLaSemana.some((x) => !x.confirmada && x.partidos.some((p) => p.estado === 'programado'));
+      cab = d.fecha
+        ? `<h2 class="semana-cal">${e(textoSemanaCal(lunesDe(d.fecha)))}${pendiente ? '<span class="chip-confirmar">Por confirmar</span>' : '<span class="chip-confirmada">Confirmada</span>'}</h2>`
+        : '<h2 class="semana-cal">Por programar<span class="chip-confirmar">Fecha por confirmar</span></h2>';
+    }
+    const pendDia = !d.confirmada && d.partidos.some((p) => p.estado === 'programado');
     const abierto = actual && d.numero >= actual.numero && d.numero < actual.numero + 3;
-    return `<details class="dia-cal${d.fecha === hoy ? ' dia-hoy' : ''}" id="dia-${d.numero}"${abierto ? ' open' : ''}>
-<summary><b>Día ${d.numero}</b><span>${d.fecha ? e(fechaCorta(d.fecha, { hora: false })) : 'Fecha por definir'}</span><span class="dia-resumen">${d.partidos.length} partidos${terminado ? ' · jugado' : ''}</span></summary>
+    return `${cab}<details class="dia-cal${d.fecha === hoy ? ' dia-hoy' : ''}" id="dia-${d.numero}"${abierto ? ' open' : ''}>
+<summary><b>Día ${d.numero}</b><span>${d.fecha ? e(fechaCorta(d.fecha, { hora: false })) : 'Sin fecha'}${pendDia && d.fecha ? ' <span class="chip-confirmar">Por confirmar</span>' : ''}</span><span class="dia-resumen">${d.partidos.length} partidos${terminado ? ' · jugado' : ''}</span></summary>
 <div class="panel-lista">${d.partidos.map((p) => filaPartido(p, { mostrarTorneo: true })).join('')}</div>
 </details>`;
   }).join('') : vacio('Todavía no hay partidos programados.')}

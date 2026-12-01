@@ -179,7 +179,7 @@ export async function rutaPanel(request, env, url, yo) {
   if (ruta === '/panel/dias/') {
     if (post) return accionDias(db, url, yo, accion, f);
     const [dias, semana, feriados] = await Promise.all([
-      todos(db, `SELECT d.numero, d.fecha, COUNT(p.id) AS total, SUM(p.estado = 'finalizado') AS jugados,
+      todos(db, `SELECT d.numero, d.fecha, d.confirmada, d.confirmada_por, COUNT(p.id) AS total, SUM(p.estado = 'finalizado') AS jugados,
           SUM(p.estado != 'finalizado' AND p.estado != 'suspendido') AS pendientes
         FROM dias_juego d LEFT JOIN partidos p ON p.dia = d.numero GROUP BY d.numero ORDER BY d.numero`),
       ajuste(db, 'dias_semana', '1,2,3,4,5'),
@@ -188,6 +188,7 @@ export async function rutaPanel(request, env, url, yo) {
     return html(vistaDias({
       yo, dias: dias.map((d) => ({ ...d, jugados: d.jugados || 0, pendientes: d.pendientes || 0 })),
       diasSemana: semana.split(',').map(Number), feriados: feriados.split(/\s+/).filter(Boolean), ...avisos(url),
+      semanaSel: fechaValida(url.searchParams.get('semana')) || null, hoy: hoyEcuador(),
     }));
   }
 
@@ -648,8 +649,65 @@ async function recalcularDesde(db, desde, fecha) {
   return dias.length;
 }
 
+// Un día con fecha nueva vuelve a quedar por confirmar (lo aprueba el Comité).
+async function desconfirmar(db, desde, hasta = desde) {
+  await ejecutar(db, `UPDATE dias_juego SET confirmada = 0, confirmada_por = NULL, confirmada_en = NULL
+    WHERE numero BETWEEN ? AND ? AND numero NOT IN (SELECT dia FROM partidos WHERE estado = 'finalizado' AND dia IS NOT NULL)`, desde, hasta);
+}
+
 async function accionDias(db, url, yo, accion, f) {
   try {
+    // ----- Programar una semana: qué día de juego va cada día (queda por confirmar) -----
+    if (accion === 'programar_semana') {
+      const lunes = fechaValida(f.get('lunes'));
+      if (!lunes || lunes.length !== 10 || new Date(lunes + 'T12:00:00Z').getUTCDay() !== 1) return volver(url, 'Elige la semana.', true);
+      const domingo = sumarDias(lunes, 6);
+      // número de día de juego → fecha (varios días de juego pueden caer en la misma fecha)
+      const elegidos = new Map();
+      for (let i = 0; i < 6; i++) {
+        for (const v of f.getAll('d' + i)) {
+          const n = entero(v, 1, 999);
+          if (!n) continue;
+          if (elegidos.has(n)) return volver(url, `El día de juego ${n} está dos veces en la semana.`, true);
+          elegidos.set(n, sumarDias(lunes, i));
+        }
+      }
+      const antes = await todos(db, 'SELECT numero FROM dias_juego WHERE fecha BETWEEN ? AND ?', lunes, domingo);
+      const sentencias = [];
+      for (const d of antes) {
+        if (!elegidos.has(d.numero)) {
+          sentencias.push(db.prepare('UPDATE dias_juego SET fecha = NULL, confirmada = 0, confirmada_por = NULL, confirmada_en = NULL WHERE numero = ?').bind(d.numero));
+        }
+      }
+      for (const [n, fecha] of elegidos) {
+        sentencias.push(db.prepare(`UPDATE dias_juego SET fecha = ?1, confirmada = CASE WHEN fecha = ?1 THEN confirmada ELSE 0 END,
+          confirmada_por = CASE WHEN fecha = ?1 THEN confirmada_por ELSE NULL END WHERE numero = ?2`).bind(fecha, n));
+      }
+      if (sentencias.length) await enTandas(db, sentencias);
+      await aplicarFechas(db);
+      await anotar(db, yo.email, `Programó la semana del ${lunes}: ${[...elegidos].map(([n, fe]) => `día ${n} el ${fe}`).join(', ') || 'sin días'}`);
+      return volver(url, `Semana del ${lunes} programada. Queda por confirmar hasta que el Comité la apruebe.`);
+    }
+    // ----- El Comité confirma una semana o un día -----
+    if (accion === 'confirmar_semana' || accion === 'confirmar_dia') {
+      if (!yo.comite) return volver(url, 'Solo el Comité Organizador confirma las fechas.', true);
+      let n;
+      if (accion === 'confirmar_semana') {
+        const lunes = fechaValida(f.get('lunes'));
+        if (!lunes || lunes.length !== 10) return volver(url, 'Semana no válida.', true);
+        const r = await ejecutar(db, `UPDATE dias_juego SET confirmada = 1, confirmada_por = ?, confirmada_en = ? WHERE fecha BETWEEN ? AND ? AND confirmada = 0`,
+          yo.email, ahoraISO(), lunes, sumarDias(lunes, 6));
+        n = r?.meta?.changes ?? 0;
+        await anotar(db, yo.email, `Confirmó la semana del ${lunes}`);
+      } else {
+        const num = entero(f.get('dia'), 1, 999);
+        await ejecutar(db, 'UPDATE dias_juego SET confirmada = 1, confirmada_por = ?, confirmada_en = ? WHERE numero = ? AND fecha IS NOT NULL', yo.email, ahoraISO(), num);
+        n = 1;
+        await anotar(db, yo.email, `Confirmó la fecha del día de juego ${num}`);
+      }
+      await aplicarFechas(db);
+      return volver(url, accion === 'confirmar_semana' ? `Semana confirmada (${n} días).` : 'Fecha confirmada.');
+    }
     if (accion === 'calcular') {
       const desde = entero(f.get('desde'), 1, 999, 1);
       const fecha = fechaValida(f.get('fecha'));
@@ -659,6 +717,7 @@ async function accionDias(db, url, yo, accion, f) {
       const feriados = String(f.get('feriados') || '').split(/[\s,;]+/).map((x) => fechaValida(x)).filter((x) => x && x.length === 10);
       await guardarAjuste(db, 'dias_semana', semana.join(','));
       await guardarAjuste(db, 'feriados', feriados.join(' '));
+      await desconfirmar(db, desde, 9999);
       const n = await recalcularDesde(db, desde, fecha);
       await anotar(db, yo.email, `Calculó las fechas de ${n} días de juego desde el día ${desde} (${fecha})`);
       return volver(url, `Fechas asignadas a ${n} días de juego.`);
@@ -669,6 +728,7 @@ async function accionDias(db, url, yo, accion, f) {
     if (accion === 'fecha') {
       const fecha = fechaValida(f.get('fecha'));
       if (fecha === undefined || (fecha && fecha.length !== 10)) return volver(url, 'La fecha no es válida.', true);
+      if (fecha !== dia.fecha) await desconfirmar(db, numero);
       await ejecutar(db, 'UPDATE dias_juego SET fecha = ? WHERE numero = ?', fecha, numero);
       await aplicarFechas(db);
       await anotar(db, yo.email, `Puso el día de juego ${numero} el ${fecha || '(sin fecha)'}`);
@@ -679,6 +739,7 @@ async function accionDias(db, url, yo, accion, f) {
       const semana = new Set((await ajuste(db, 'dias_semana', '1,2,3,4,5')).split(',').map(Number));
       const feriados = new Set((await ajuste(db, 'feriados', '')).split(/\s+/).filter(Boolean));
       const nueva = diaDeClases(dia.fecha, semana, feriados, false);
+      await desconfirmar(db, numero, 9999);
       const n = await recalcularDesde(db, numero, nueva);
       await anotar(db, yo.email, `Pospuso el día de juego ${numero} (${dia.fecha} → ${nueva}) y ${n - 1} días siguientes`);
       return volver(url, `Día ${numero} pospuesto al ${nueva}; los ${n - 1} días siguientes también se corrieron.`);

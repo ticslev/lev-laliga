@@ -230,6 +230,13 @@ const COLUMNAS = {
     inicio_real: 'TEXT',
     fin_real: 'TEXT',
     motivo_suspension: 'TEXT',
+    fecha_confirmada: 'INTEGER NOT NULL DEFAULT 0',
+  },
+  // Programación por semana: el editor programa (por confirmar) y el Comité confirma.
+  dias_juego: {
+    confirmada: 'INTEGER NOT NULL DEFAULT 0',
+    confirmada_por: 'TEXT',
+    confirmada_en: 'TEXT',
   },
   eventos: {
     decision: 'TEXT',
@@ -258,6 +265,16 @@ async function migrar(db) {
   const colores = await db.prepare("SELECT valor FROM ajustes WHERE clave = 'colores_paralelo'").first();
   if (!colores) {
     await db.batch([db.prepare(SQL_COLORES_PARALELO), db.prepare("INSERT INTO ajustes (clave, valor) VALUES ('colores_paralelo', '1') ON CONFLICT (clave) DO NOTHING")]);
+  }
+  // Una vez: los días ya jugados o pasados quedan confirmados; los futuros, por confirmar (los aprueba el Comité).
+  const semanas = await db.prepare("SELECT valor FROM ajustes WHERE clave = 'semanas_confirmacion'").first();
+  if (!semanas) {
+    await db.batch([
+      db.prepare(`UPDATE dias_juego SET confirmada = 1 WHERE fecha IS NOT NULL AND (fecha < date('now', '-5 hours')
+        OR numero IN (SELECT dia FROM partidos WHERE estado IN ('finalizado','en_vivo','entretiempo')))`),
+      db.prepare('UPDATE partidos SET fecha_confirmada = COALESCE((SELECT d.confirmada FROM dias_juego d WHERE d.numero = partidos.dia), 0)'),
+      db.prepare("INSERT INTO ajustes (clave, valor) VALUES ('semanas_confirmacion', '1') ON CONFLICT (clave) DO NOTHING"),
+    ]);
   }
   const grado = await db.prepare("SELECT valor FROM ajustes WHERE clave = 'nombres_grado'").first();
   if (!grado) {

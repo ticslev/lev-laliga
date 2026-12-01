@@ -97,6 +97,14 @@ export function cuando(p, { hora = true } = {}) {
   return 'Fecha por definir';
 }
 
+// Fecha aún no aprobada por el Comité (o sin fecha): etiqueta ámbar "Fecha por confirmar".
+export function fechaPorConfirmar(p) {
+  return p.estado === 'programado' && p.dia != null && !p.fecha_confirmada;
+}
+export function chipPorConfirmar(p, corto = false) {
+  return fechaPorConfirmar(p) ? `<span class="chip-confirmar">${corto ? 'Por confirmar' : 'Fecha por confirmar'}</span>` : '';
+}
+
 // Resultado anotado solo con el ganador (sin goles).
 // Cinta de resultados bajo el menú: partidos en juego y los ya jugados (más recientes primero).
 // Cada tarjeta lleva los cursos de los dos equipos para que el celular ponga primero los de "Mi curso".
@@ -175,14 +183,14 @@ export function filaPartido(p, { mostrarTorneo = false } = {}) {
 <span class="fp-equipo fp-local${gano === 'local' ? ' fp-gano' : ''}">${nombreFila(nombreLocal(p))}${escudo(p.local_nombre, p.local_sigla, p.local_color, 's', p.nivel)}</span>
 ${centroMarcador(p)}
 <span class="fp-equipo${gano === 'visita' ? ' fp-gano' : ''}">${escudo(p.visita_nombre, p.visita_sigla, p.visita_color, 's', p.nivel)}${nombreFila(nombreVisita(p))}</span>
-<span class="fp-info">${iconoDeporte(p.disciplina, p.rama, 's')}${p.estado === 'en_vivo' ? '<span class="punto-vivo" aria-hidden="true"></span>' : ''}${info}</span>
+<span class="fp-info">${iconoDeporte(p.disciplina, p.rama, 's')}${p.estado === 'en_vivo' ? '<span class="punto-vivo" aria-hidden="true"></span>' : ''}${info}${chipPorConfirmar(p)}</span>
 </a>`;
 }
 
 // Tarjeta compacta (próximos partidos en portada).
 export function tarjetaPartido(p) {
   return `<a class="tarjeta tarjeta-partido" href="/partido/${p.id}/">
-<span class="tp-arriba"><span>${e(cuando(p))}</span><span>${e(p.lugar || '')}</span></span>
+<span class="tp-arriba"><span>${e(cuando(p))}${chipPorConfirmar(p, true)}</span><span>${e(p.lugar || '')}</span></span>
 <span class="tp-equipo">${escudo(p.local_nombre, p.local_sigla, p.local_color, 's', p.nivel)}${nombreFila(nombreLocal(p))}</span>
 <span class="tp-equipo">${escudo(p.visita_nombre, p.visita_sigla, p.visita_color, 's', p.nivel)}${nombreFila(nombreVisita(p))}</span>
 <span class="tp-torneo">${iconoDeporte(p.disciplina, p.rama, 's')}${e(p.competencia || disciplina(p).nombre)} · ${e(p.nivel || p.torneo_nombre)}</span>

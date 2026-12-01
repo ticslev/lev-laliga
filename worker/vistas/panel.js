@@ -72,7 +72,7 @@ function filaPanelPartido(p, yo) {
   const marcador = p.estado === 'programado' ? 'vs' : p.marcador ? `${p.goles_local} – ${p.goles_visita}` : p.ganador === 'empate' ? 'empate' : p.ganador === 'local' ? '✓ ganó –' : p.ganador === 'visita' ? '– ganó ✓' : `${p.goles_local} – ${p.goles_visita}`;
   return `<div class="pp-fila">
 <span class="pp-fecha">${p.fecha ? e(fechaCorta(p.fecha)) : p.dia ? `Día ${p.dia}${p.hora ? ' · ' + e(p.hora) : ''}` : 'Sin fecha'}</span>
-<span class="pp-partido">${iconoDeporte(p.disciplina, p.rama, 'l')}<b>${e(p.local_nombre || p.etiqueta_local || 'Por definir')} <span class="pp-marcador">${marcador}</span> ${e(p.visita_nombre || p.etiqueta_visita || 'Por definir')}</b><small>${e(p.torneo_nombre)}${p.lugar ? ' · ' + e(p.lugar) : ''}${p.fase !== 'grupos' ? ' · ' + e(FASES[p.fase]) : p.jornada ? ' · J' + p.jornada : ''}${p.arbitro_email ? ' · árbitro ' + e(p.arbitro_email.split('@')[0]) : ' · sin árbitro'}${llevaVocal(p) ? (p.vocal_email ? ' · vocal ' + e(p.vocal_email.split('@')[0]) : ' · sin vocal') : ''}</small></span>
+<span class="pp-partido">${iconoDeporte(p.disciplina, p.rama, 'l')}<b>${e(p.local_nombre || p.etiqueta_local || 'Por definir')} <span class="pp-marcador">${marcador}</span> ${e(p.visita_nombre || p.etiqueta_visita || 'Por definir')}</b><small>${e(p.torneo_nombre)}${p.lugar ? ' · ' + e(p.lugar) : ''}${p.fase !== 'grupos' ? ' · ' + e(FASES[p.fase]) : p.jornada ? ' · J' + p.jornada : ''}${p.arbitro_email ? ' · árbitro ' + e(p.arbitro_email.split('@')[0]) : ' · sin árbitro'}${p.vocal_email ? ' · vocal ' + e(p.vocal_email.split('@')[0]) : llevaVocal(p) ? ' · sin vocal' : ''}</small></span>
 ${chipEstado(p)}${p.hoja_estado === 'cerrada' ? '<span class="chip-estado chip-lila">Hoja cerrada</span>' : p.hoja_estado === 'validada' ? '<span class="chip-estado chip-ok">Hoja validada</span>' : ''}
 <span class="pp-acciones">${p.local_id && p.visita_id ? accionesMesa(p, yo) : ''}${yo.editor ? `<a class="boton boton-chico boton-claro" href="/panel/partidos/${p.id}/">Editar</a>` : ''}</span>
 </div>`;
@@ -500,15 +500,83 @@ ${fin ? '<button class="boton boton-chico boton-texto" name="valor" value="borra
 
 const DIAS_SEMANA = { 1: 'Lun', 2: 'Mar', 3: 'Mié', 4: 'Jue', 5: 'Vie', 6: 'Sáb', 0: 'Dom' };
 
-export function vistaDias({ yo, dias, diasSemana, feriados, aviso, errorTexto }) {
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+function masDias(fecha, n) { const d = new Date(fecha + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function lunesDe(fecha) { const d = new Date(fecha + 'T12:00:00Z'); return masDias(fecha, -((d.getUTCDay() + 6) % 7)); }
+export function textoSemana(lunes, ultimo = 4) {
+  const a = new Date(lunes + 'T12:00:00Z'); const b = new Date(masDias(lunes, ultimo) + 'T12:00:00Z');
+  return a.getUTCMonth() === b.getUTCMonth()
+    ? `Semana del ${a.getUTCDate()} al ${b.getUTCDate()} de ${MESES[b.getUTCMonth()]}`
+    : `Semana del ${a.getUTCDate()} de ${MESES[a.getUTCMonth()]} al ${b.getUTCDate()} de ${MESES[b.getUTCMonth()]}`;
+}
+
+export function vistaDias({ yo, dias, diasSemana, feriados, aviso, errorTexto, semanaSel, hoy }) {
   const sinFecha = dias.filter((d) => !d.fecha).length;
   const proximo = dias.find((d) => d.pendientes > 0);
+  const porConfirmar = dias.filter((d) => d.fecha && !d.confirmada && d.pendientes).length;
+  const ultimoDia = Math.max(4, ...diasSemana.filter((n) => n >= 1 && n <= 6).map((n) => n - 1));
+
+  // Semanas: la actual y las 8 siguientes, más las que ya tienen días.
+  const lunesHoy = lunesDe(hoy);
+  const lunesSet = new Set(Array.from({ length: 9 }, (_, i) => masDias(lunesHoy, i * 7)));
+  dias.forEach((d) => { if (d.fecha) lunesSet.add(lunesDe(d.fecha)); });
+  const semanas = [...lunesSet].sort();
+  const sel = semanaSel && semanas.includes(lunesDe(semanaSel)) ? lunesDe(semanaSel) : (semanas.find((l) => l >= lunesHoy && dias.some((d) => d.pendientes && d.fecha && lunesDe(d.fecha) === l && !d.confirmada)) || semanas.find((l) => l >= lunesHoy) || lunesHoy);
+
+  // Formulario de la semana elegida: lo que ya tiene, o la sugerencia (siguientes días pendientes sin fecha).
+  const habiles = Array.from({ length: ultimoDia + 1 }, (_, i) => ({ i, fecha: masDias(sel, i) }))
+    .filter((x) => diasSemana.includes(((x.i + 1) % 7)) && !feriados.includes(x.fecha));
+  const enSemana = new Map();
+  dias.filter((d) => d.fecha && lunesDe(d.fecha) === sel).forEach((d) => enSemana.set(d.fecha, [...(enSemana.get(d.fecha) || []), d.numero]));
+  const yaEnSemana = [...enSemana.values()].flat();
+  const libres = dias.filter((d) => d.pendientes && !d.fecha && !yaEnSemana.includes(d.numero)).map((d) => d.numero);
+  const sugerir = !enSemana.size;
+  let k = 0;
+  // Cada día de clases: uno o más días de juego (si ya hay varios en esa fecha, una lista por cada uno).
+  const filasSemana = habiles.map((x) => {
+    const actuales = enSemana.get(x.fecha) || (sugerir && libres[k] ? [libres[k++]] : [null]);
+    const dd = new Date(x.fecha + 'T12:00:00Z');
+    return actuales.map((actual, j) => {
+      const opciones = dias.filter((d) => d.pendientes || d.numero === actual)
+        .map((d) => `<option value="${d.numero}"${d.numero === actual ? ' selected' : ''}>Día ${d.numero} · ${d.pendientes} por jugar${d.fecha && d.fecha !== x.fecha ? ` (ahora: ${fechaCorta(d.fecha)})` : ''}</option>`).join('');
+      return `<label class="sem-fila"><span class="sem-dia">${j ? '' : `<b>${DIAS_SEMANA[dd.getUTCDay()]}</b> ${dd.getUTCDate()} ${MESES[dd.getUTCMonth()].slice(0, 3)}`}</span>
+<select name="d${x.i}"><option value="">Sin día de juego</option>${opciones}</select></label>`;
+    }).join('');
+  }).join('');
+
+  const grupos = semanas.map((l) => ({ lunes: l, dias: dias.filter((d) => d.fecha && lunesDe(d.fecha) === l) })).filter((g) => g.dias.length);
+  const estadoSemana = (g) => g.dias.every((d) => d.confirmada || !d.pendientes) ? 'ok' : 'pend';
+  const filaDia = (d) => `<div class="dia-fila${proximo && proximo.numero === d.numero ? ' dia-proximo' : ''}">
+<a href="/panel/dias/${d.numero}/"><b>Día ${d.numero}</b>${d.fecha ? (d.confirmada ? ' <span class="chip-ok">Confirmada</span>' : ' <span class="chip-pend">Por confirmar</span>') : ''}</a>
+<form method="post" class="dia-fecha"><input type="hidden" name="accion" value="fecha"><input type="hidden" name="dia" value="${d.numero}">
+<input type="date" name="fecha" value="${e(d.fecha || '')}" aria-label="Fecha del día ${d.numero}"><button class="boton boton-chico boton-claro">Guardar</button></form>
+<span>${d.jugados}/${d.total} jugados</span>
+<span class="dia-acciones"><a class="boton boton-chico boton-claro" href="/panel/dias/${d.numero}/">Resultados</a>
+${yo.comite && d.fecha && !d.confirmada && d.pendientes ? `<form method="post"><input type="hidden" name="accion" value="confirmar_dia"><input type="hidden" name="dia" value="${d.numero}"><button class="boton boton-chico boton-claro">Confirmar</button></form>` : ''}
+${d.fecha && d.pendientes ? `<form method="post" data-confirmar="¿Posponer el día ${d.numero}? Este día y los siguientes se corren al próximo día de clases y quedan por confirmar."><input type="hidden" name="accion" value="posponer"><input type="hidden" name="dia" value="${d.numero}"><button class="boton boton-chico boton-claro">Posponer</button></form>` : ''}</span>
+</div>`;
+
   const cuerpo = `
-<p class="nota-panel">La planificación usa “Días de juego” (1, 2, 3…). Aquí se les pone la fecha real. Si un día no se juega (lluvia, feriado), usa <b>Posponer</b>: ese día y los siguientes se corren al próximo día de clases.</p>
-${sinFecha ? `<p class="aviso">${sinFecha} ${sinFecha === 1 ? 'día no tiene' : 'días no tienen'} fecha todavía. Los partidos sin fecha se muestran en el sitio como “Día de juego N”.</p>` : ''}
-<form method="post" class="caja formulario">
+<p class="nota-panel">La planificación usa “Días de juego” (1, 2, 3…). Se programan <b>por semana</b>: el editor elige qué día de juego va cada día y queda <b>por confirmar</b>; el sitio lo muestra con la etiqueta “Fecha por confirmar” hasta que el Comité Organizador confirma la semana. Si una fecha cambia (Posponer, otra fecha), vuelve a quedar por confirmar.</p>
+${porConfirmar ? `<p class="aviso">${porConfirmar} ${porConfirmar === 1 ? 'día con partidos está' : 'días con partidos están'} por confirmar.${yo.comite ? ' Confírmalos con “Confirmar semana”.' : ' Los confirma el Comité Organizador.'}</p>` : ''}
+${sinFecha ? `<p class="nota-panel">${sinFecha} ${sinFecha === 1 ? 'día no tiene' : 'días no tienen'} fecha todavía: en el sitio salen como “Día de juego N · Fecha por confirmar”.</p>` : ''}
+<form method="post" class="caja formulario sem-form">
+<input type="hidden" name="accion" value="programar_semana"><input type="hidden" name="lunes" value="${sel}">
+<h2 class="subtitulo-caja">Programar semana</h2>
+<nav class="sem-nav" aria-label="Semana">${semanas.filter((l) => l >= masDias(lunesHoy, -14)).map((l) => `<a href="?semana=${l}"${l === sel ? ' aria-current="true"' : ''}>${new Date(l + 'T12:00:00Z').getUTCDate()} ${MESES[new Date(l + 'T12:00:00Z').getUTCMonth()].slice(0, 3)}${grupos.some((g) => g.lunes === l && estadoSemana(g) === 'pend') ? ' <span class="punto-pend" aria-label="por confirmar"></span>' : ''}</a>`).join('')}</nav>
+<p class="sem-titulo"><b>${textoSemana(sel, ultimoDia)}</b>${sugerir && habiles.length ? ' · <span class="nota-panel">Sugerencia: los siguientes días de juego pendientes</span>' : ''}</p>
+${filasSemana || '<p class="nota-panel">Esta semana no tiene días de clases marcados.</p>'}
+<button class="boton boton-morado">Guardar semana (queda por confirmar)</button>
+</form>
+${grupos.map((g) => `<section class="caja sem-grupo"><div class="sem-cab"><h2 class="subtitulo-caja">${textoSemana(g.lunes, ultimoDia)}</h2>
+${estadoSemana(g) === 'ok' ? '<span class="chip-ok">Confirmada</span>' : `<span class="chip-pend">Por confirmar</span>${yo.comite ? `<form method="post"><input type="hidden" name="accion" value="confirmar_semana"><input type="hidden" name="lunes" value="${g.lunes}"><button class="boton boton-chico boton-morado">Confirmar semana</button></form>` : ''}`}
+<a class="boton boton-chico boton-claro" href="?semana=${g.lunes}">Editar</a></div>
+${g.dias.map(filaDia).join('')}</section>`).join('')}
+${dias.some((d) => !d.fecha) ? `<section class="caja sem-grupo"><div class="sem-cab"><h2 class="subtitulo-caja">Por programar</h2></div>${dias.filter((d) => !d.fecha).map(filaDia).join('')}</section>` : ''}
+${!dias.length ? '<p class="vacio-panel">Todavía no hay días de juego. Se crean al importar el Excel o al poner un día de juego a un partido.</p>' : ''}
+<details class="caja"><summary><b>Poner fechas automáticamente a todos los días</b> (desde un día de juego)</summary>
+<form method="post" class="formulario">
 <input type="hidden" name="accion" value="calcular">
-<h2 class="subtitulo-caja">Poner fechas automáticamente</h2>
 <div class="grilla-campos">
 ${campo('Desde el día de juego', `<input type="number" name="desde" value="${proximo ? proximo.numero : 1}" min="1" max="999" required>`)}
 ${campo('Fecha de ese día', '<input type="date" name="fecha" required>')}
@@ -517,19 +585,9 @@ ${campo('Fecha de ese día', '<input type="date" name="fecha" required>')}
 ${[1, 2, 3, 4, 5, 6].map((n) => `<label class="casilla"><input type="checkbox" name="semana" value="${n}"${diasSemana.includes(n) ? ' checked' : ''}> ${DIAS_SEMANA[n]}</label>`).join('')}
 </fieldset>
 ${campo('Feriados y días sin clases (uno por línea, AAAA-MM-DD)', `<textarea name="feriados" rows="3" placeholder="2026-12-24">${e(feriados.join('\n'))}</textarea>`)}
+<p class="nota-panel">Todas las fechas calculadas quedan por confirmar.</p>
 <button class="boton boton-morado">Calcular fechas</button>
-</form>
-<div class="caja">
-<div class="dia-cab"><span>Día</span><span>Fecha</span><span>Partidos</span><span></span></div>
-${dias.map((d) => `<div class="dia-fila${proximo && proximo.numero === d.numero ? ' dia-proximo' : ''}">
-<a href="/panel/dias/${d.numero}/"><b>Día ${d.numero}</b></a>
-<form method="post" class="dia-fecha"><input type="hidden" name="accion" value="fecha"><input type="hidden" name="dia" value="${d.numero}">
-<input type="date" name="fecha" value="${e(d.fecha || '')}" aria-label="Fecha del día ${d.numero}"><button class="boton boton-chico boton-claro">Guardar</button></form>
-<span>${d.jugados}/${d.total} jugados</span>
-<span class="dia-acciones"><a class="boton boton-chico boton-claro" href="/panel/dias/${d.numero}/">Resultados</a>
-${d.fecha && d.pendientes ? `<form method="post" data-confirmar="¿Posponer el día ${d.numero}? Este día y los siguientes se corren al próximo día de clases."><input type="hidden" name="accion" value="posponer"><input type="hidden" name="dia" value="${d.numero}"><button class="boton boton-chico boton-texto">Posponer</button></form>` : ''}</span>
-</div>`).join('') || '<p class="vacio-panel">Todavía no hay días de juego. Se crean al importar el Excel o al poner un día de juego a un partido.</p>'}
-</div>`;
+</form></details>`;
   return panelPagina({ titulo: 'Días de juego', actual: 'dias', yo, cuerpo, aviso, errorTexto });
 }
 

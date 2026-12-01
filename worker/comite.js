@@ -49,10 +49,10 @@ export async function rutaAsignar(db, url, yo, f, { aviso, errorTexto }) {
 // ---------- Comité Organizador ----------
 
 export async function rutaComite(db, url, yo, f, { aviso, errorTexto }) {
-  const vista = ['hojas', 'sanciones', 'reclamos', 'suspendidos', 'sorteos'].includes(url.searchParams.get('v')) ? url.searchParams.get('v') : 'hojas';
+  const vista = ['hojas', 'fechas', 'sanciones', 'reclamos', 'suspendidos', 'sorteos'].includes(url.searchParams.get('v')) ? url.searchParams.get('v') : 'hojas';
   if (f) return accionComite(db, url, yo, f);
 
-  const [hojas, validadas, vigentes, resueltas, reclamos, suspendidos, torneos] = await Promise.all([
+  const [hojas, validadas, vigentes, resueltas, reclamos, suspendidos, torneos, fechas] = await Promise.all([
     todos(db, `${SELECT_PARTIDO} WHERE p.hoja_estado = 'cerrada' ORDER BY p.hoja_cerrada`),
     todos(db, `${SELECT_PARTIDO} WHERE p.hoja_estado = 'validada' ORDER BY p.hoja_cerrada DESC LIMIT 15`),
     sancionesVigentes(db),
@@ -64,6 +64,9 @@ export async function rutaComite(db, url, yo, f, { aviso, errorTexto }) {
       ORDER BY r.estado = 'pendiente' DESC, r.id DESC LIMIT 50`),
     todos(db, `${SELECT_PARTIDO} WHERE p.estado = 'suspendido' ORDER BY p.dia, p.id`),
     todos(db, 'SELECT * FROM torneos ORDER BY orden, id'),
+    // Días programados que esperan la confirmación del Comité (con partidos por jugar).
+    todos(db, `SELECT d.numero, d.fecha, COUNT(p.id) AS partidos FROM dias_juego d JOIN partidos p ON p.dia = d.numero AND p.estado NOT IN ('finalizado','suspendido')
+      WHERE d.fecha IS NOT NULL AND d.confirmada = 0 GROUP BY d.numero ORDER BY d.fecha`),
   ]);
   // Partidos de origen de las sanciones (para mostrar contra quién fue).
   const origenes = vigentes.length ? await todos(db, `${SELECT_PARTIDO} WHERE p.id IN (${[...new Set(vigentes.map((s) => s.partido_id))].join(',')})`) : [];
@@ -75,7 +78,7 @@ export async function rutaComite(db, url, yo, f, { aviso, errorTexto }) {
     }
   }
   return html(vistaComite({
-    yo, vista, hojas, validadas, vigentes, resueltas, reclamos, suspendidos, sorteos,
+    yo, vista, hojas, validadas, vigentes, resueltas, reclamos, suspendidos, sorteos, fechas,
     origenes: new Map(origenes.map((p) => [p.id, p])), aviso, errorTexto,
   }));
 }

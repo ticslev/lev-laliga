@@ -1198,3 +1198,30 @@ body.con-cinta .cabecera-fila { padding-bottom: 6px; }
 .ci-gol { font-family: var(--titulo); font-size: 18px; color: #cfc6ee; min-width: 1.2ch; text-align: right; }
 .ci-gano, .ci-gano .ci-gol, .ci-vivo .ci-gol { color: #fff; }
 .ci-mas { width: auto; justify-content: center; align-items: center; flex-direction: row; gap: 6px; padding: 0 16px; font-weight: 700; color: var(--oro); }
+
+/* Panel · Programar semana */
+.chip-ok, .chip-pend { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; vertical-align: middle; }
+.chip-ok { background: #def5ea; color: #0f6a3e; }
+.chip-pend { background: #fff1cc; color: #7a5200; }
+.sem-nav { display: flex; gap: 6px; overflow-x: auto; margin: 4px 0 10px; padding-bottom: 4px; }
+.sem-nav a { flex: none; padding: 7px 12px; border-radius: 10px; border: 1.5px solid #e2dcf1; color: #3a2c66; text-decoration: none; font-weight: 600; font-size: 13px; white-space: nowrap; }
+.sem-nav a[aria-current="true"] { background: #17112b; border-color: #17112b; color: #fff; }
+.punto-pend { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #e0a100; vertical-align: middle; margin-left: 2px; }
+.sem-titulo { margin: 0 0 10px; }
+.sem-fila { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid #eee9f7; }
+.sem-fila select { min-height: 44px; }
+.sem-dia b { display: inline-block; width: 36px; }
+.sem-form .boton { margin-top: 12px; }
+.sem-cab { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.sem-cab .subtitulo-caja { margin: 0; margin-right: auto; }
+.sem-cab form { margin: 0; }
+
+/* Fecha por confirmar (sitio público) */
+.chip-confirmar, .chip-confirmada { display: inline-flex; align-items: center; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .01em; white-space: nowrap; vertical-align: middle; }
+.chip-confirmar { background: rgba(245, 184, 46, .16); color: #ffcd5c; border: 1px solid rgba(245, 184, 46, .45); }
+.chip-confirmada { background: rgba(38, 176, 164, .16); color: #6fe0d4; border: 1px solid rgba(38, 176, 164, .4); }
+.tarjeta-partido .chip-confirmar { margin-left: 6px; }
+.mg-goles .chip-confirmar { display: table; margin: 6px auto 0; font-size: 11.5px; }
+.semana-cal { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: 26px 0 8px; font-family: var(--titulo); font-size: 22px; letter-spacing: .02em; text-transform: uppercase; }
+.tira-dia.tira-pend small { color: #ffcd5c; display: inline-flex; align-items: center; gap: 3px; }
+.tira-dia .punto-pend { width: 6px; height: 6px; border-radius: 50%; background: #f5b82e; display: inline-block; }

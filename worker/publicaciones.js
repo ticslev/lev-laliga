@@ -47,6 +47,7 @@ function partidoPara(p, lado, origen) {
   const fecha = p.fecha ? p.fecha.slice(0, 10) : null;
   return {
     id: p.id, dia: p.dia, fecha, fechaTexto: fechaLarga(fecha), hora: p.hora || (p.fecha || '').slice(11, 16) || '',
+    porConfirmar: p.estado === 'programado' && !p.fecha_confirmada,
     cancha: p.lugar || '', disciplina: p.disciplina, rama: p.rama, competencia: p.competencia,
     rival: equipoDe(p, rival), url: `${origen}/partido/${p.id}/`, fase: p.fase,
   };
@@ -137,7 +138,8 @@ export async function rutaPublicaciones(request, env, url, yo) {
 
   const items = [...porCurso.values()].map((it) => {
     const c = nombreCurso.get(it.curso);
-    const datos = it.partidos.map((x) => [x.id, x.fecha, x.hora, x.cancha, x.rival.nombre, x.competencia].join('|')).join(';');
+    // Si la fecha pasa de «por confirmar» a confirmada, la huella cambia y aparece «Cambió: reenviar».
+    const datos = it.partidos.map((x) => [x.id, x.fecha, x.hora, x.cancha, x.rival.nombre, x.competencia, x.porConfirmar ? 'pc' : ''].join('|')).join(';');
     const h = huella(datos);
     const env = enviados.get(it.curso);
     return {

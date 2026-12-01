@@ -21,7 +21,7 @@ import { cintaResultados } from './vistas/base.js';
 
 // Día de juego que muestra la portada: el pedido (?dia=N), el de hoy, el próximo con partidos pendientes o el último.
 async function diaDeJuego(db, url) {
-  const dias = await todos(db, `SELECT d.numero, d.fecha,
+  const dias = await todos(db, `SELECT d.numero, d.fecha, d.confirmada,
       SUM(CASE WHEN p.estado NOT IN ('finalizado','suspendido') THEN 1 ELSE 0 END) AS pendientes
     FROM dias_juego d JOIN partidos p ON p.dia = d.numero JOIN torneos t ON t.id = p.torneo_id AND t.visible = 1
     GROUP BY d.numero ORDER BY d.numero`);
@@ -159,10 +159,10 @@ export async function rutaPublica(request, env, url) {
       partidosEnJuego(db),
       todos(db, `SELECT competencia, MIN(disciplina) AS disciplina, MIN(rama) AS rama, MIN(orden) AS o FROM torneos WHERE visible = 1 AND competencia != '' GROUP BY competencia ORDER BY o`),
     ]);
-    const fechas = new Map((await todos(db, 'SELECT numero, fecha FROM dias_juego')).map((d) => [d.numero, d.fecha]));
+    const fechas = new Map((await todos(db, 'SELECT numero, fecha, confirmada FROM dias_juego')).map((d) => [d.numero, d]));
     const dias = [];
     for (const p of lista) {
-      if (!dias.length || dias[dias.length - 1].numero !== p.dia) dias.push({ numero: p.dia, fecha: fechas.get(p.dia) || null, partidos: [] });
+      if (!dias.length || dias[dias.length - 1].numero !== p.dia) dias.push({ numero: p.dia, fecha: fechas.get(p.dia)?.fecha || null, confirmada: fechas.get(p.dia)?.confirmada || 0, partidos: [] });
       dias[dias.length - 1].partidos.push(p);
     }
     return html(vistaCalendario({ dias, enVivo: enJuego.length > 0, competenciasLista: comps, filtro }));
@@ -322,9 +322,10 @@ function calendario(torneo, partidos, url) {
     `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
     `DTSTART;TZID=America/Guayaquil:${fechaICS(p.fecha)}`,
     `DTEND;TZID=America/Guayaquil:${fechaICS(sumarMin(p.fecha, duracion))}`,
-    `SUMMARY:${ics(`${p.local_nombre || '?'} vs ${p.visita_nombre || '?'}`)}`,
+    `SUMMARY:${ics(`${p.fecha_confirmada ? '' : '(Por confirmar) '}${p.local_nombre || '?'} vs ${p.visita_nombre || '?'}`)}`,
+    `STATUS:${p.fecha_confirmada ? 'CONFIRMED' : 'TENTATIVE'}`,
     `LOCATION:${ics(p.lugar || '')}`,
-    `DESCRIPTION:${ics(`${torneo.nombre}\n${url.origin}/partido/${p.id}/`)}`,
+    `DESCRIPTION:${ics(`${torneo.nombre}${p.fecha_confirmada ? '' : '\nFecha por confirmar'}\n${url.origin}/partido/${p.id}/`)}`,
     'END:VEVENT',
   ].join('\r\n'));
   const cuerpo = [

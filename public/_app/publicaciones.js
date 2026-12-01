@@ -120,7 +120,8 @@
     var rel = relativo(p.fecha).split(' ');
     if (rel.length > 1) { texto(x, rel[0], 60, 300, { tam: 150, peso: 800, familia: TIT }); texto(x, rel[1], 60, 430, { tam: 150, peso: 800, familia: TIT, color: ORO }); }
     else texto(x, rel[0], 60, 330, { tam: 170, peso: 800, familia: TIT, color: ORO });
-    texto(x, p.fecha ? mayus(p.fechaTexto) : 'DÍA DE JUEGO ' + p.dia + ' · FECHA POR CONFIRMAR', 60, 500, { tam: 54, peso: 700, familia: TIT, color: '#fff', max: 960 });
+    // Fecha aún no aprobada por el Comité: en dorado y con «POR CONFIRMAR».
+    texto(x, p.fecha ? mayus(p.fechaTexto) + (p.porConfirmar ? ' · POR CONFIRMAR' : '') : 'DÍA DE JUEGO ' + p.dia + ' · FECHA POR CONFIRMAR', 60, 500, { tam: 54, peso: 700, familia: TIT, color: p.porConfirmar || !p.fecha ? ORO : '#fff', max: 960 });
     // Paralelo
     escudo(x, it.equipo, 60, 540, 200, true);
     texto(x, mayus(it.equipo.nombre), 290, 650, { tam: 92, peso: 800, familia: TIT, max: 730 });
@@ -168,7 +169,7 @@
       texto(x, p.competencia, 340, y + 58, { tam: 24, peso: 700, color: T2, max: 640 });
       escudo(x, p.rival, 282, y + 80, 52, false);
       texto(x, 'vs ' + p.rival.nombre, 346, y + 122, { tam: 36, peso: 800, max: 640 });
-      texto(x, p.cancha, 346, y + 156, { tam: 22, peso: 500, color: T3, max: 640 });
+      texto(x, p.cancha + (p.porConfirmar ? ' · fecha por confirmar' : ''), 346, y + 156, { tam: 22, peso: 500, color: p.porConfirmar ? ORO : T3, max: 640 });
     });
     if (it.partidos.length > 4) texto(x, 'y ' + (it.partidos.length - 4) + ' partido(s) más en laliga.lev.edu.ec', 540, 1690, { tam: 26, peso: 600, color: T2, alinear: 'center' });
     x.fillStyle = ORO; redondo(x, 60, 1716, 960, 160, 36); x.fill();
@@ -195,7 +196,7 @@
   function lineaPartido(q, conFecha) {
     var bola = q.disciplina === 'basquet' ? '🏀' : '⚽';
     return bola + ' *' + q.competencia + '* vs ' + q.rival.nombre + '\n' +
-      (conFecha ? '📅 ' + (q.fecha ? titulo(q.fechaTexto) : 'Día de juego ' + q.dia) + '\n' : '') +
+      (conFecha ? '📅 ' + (q.fecha ? titulo(q.fechaTexto) : 'Día de juego ' + q.dia) + (q.porConfirmar ? ' _(fecha por confirmar)_' : '') + '\n' : '') +
       '🕑 ' + (q.hora || 'Hora por confirmar') + '\n' +
       '📍 ' + (q.cancha || 'Cancha por confirmar');
   }

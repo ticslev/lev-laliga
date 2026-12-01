@@ -273,6 +273,8 @@ export async function aplicarFechas(db) {
       SELECT CASE WHEN d.fecha IS NULL THEN NULL ELSE d.fecha || CASE WHEN partidos.hora IS NULL THEN '' ELSE 'T' || partidos.hora END END
       FROM dias_juego d WHERE d.numero = partidos.dia)
     WHERE dia IS NOT NULL`);
+  await ejecutar(db, `UPDATE partidos SET fecha_confirmada = COALESCE((SELECT d.confirmada FROM dias_juego d WHERE d.numero = partidos.dia), 0)
+    WHERE dia IS NOT NULL`);
 }
 
 export async function registrarImportacion(db, usuario, texto) {
