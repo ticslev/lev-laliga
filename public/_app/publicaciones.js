@@ -124,8 +124,8 @@
     x.save(); x.translate(540, 1090); x.rotate(-8 * Math.PI / 180); x.fillStyle = ORO; x.fillRect(-800, -50, 1600, 100); x.fillStyle = '#26b0a4'; x.fillRect(-800, 66, 1600, 22); x.restore();
     cabecera(x, R, 'DÍA DE JUEGO ' + p.dia);
     // Título general (sirve se envíe el día que se envíe); en la fase final, la fase.
-    var rel = p.fase === 'final' ? '¡GRAN FINAL!' : p.fase === 'semifinal' ? '¡SEMIFINAL!' : '¡A LA CANCHA!';
-    texto(x, rel, 540, 300, { tam: 120, peso: 800, familia: TIT, color: ORO, alinear: 'center', max: 980 });
+    var rel = p.fase === 'final' ? '¡GRAN FINAL!' : p.fase === 'semifinal' ? '¡SEMIFINAL!' : 'LA LIGA LEV SE JUEGA';
+    texto(x, rel, 540, 300, { tam: rel.length > 14 ? 104 : 120, peso: 800, familia: TIT, color: ORO, alinear: 'center', max: 980 });
     texto(x, p.fecha ? mayus(p.fechaTexto) + (p.porConfirmar ? ' · POR CONFIRMAR' : '') : 'FECHA POR CONFIRMAR', 540, 380, { tam: 50, peso: 700, familia: TIT, color: p.porConfirmar || !p.fecha ? ORO : '#fff', alinear: 'center', max: 980 });
     // Frente a frente
     escudo(x, A, 130, 440, 200, true);
@@ -145,7 +145,7 @@
     var w = texto(x, p.hora || '--:--', 96, 1060, { tam: 120, peso: 800, familia: TIT, color: ORO });
     texto(x, p.cancha || 'Cancha por confirmar', 96, 1112, { tam: 32, peso: 600, color: '#efeaff', max: 680 });
     if (p.qr) { qr(x, p.qr, 830, 898, 156); texto(x, 'En vivo', 908, 1090, { tam: 20, peso: 700, color: T3, alinear: 'center' }); }
-    texto(x, '¡Alentemos con respeto! Tutores y equipos, estar con anticipación.', 60, 1300, { tam: 24, peso: 600, color: T2, max: 700 });
+    texto(x, '¡Alentemos con respeto! Tutores y equipos: estar con anticipación.', 60, 1300, { tam: 24, peso: 600, color: T2, max: 700 });
     texto(x, 'laliga.lev.edu.ec', 1020, 1300, { tam: 24, peso: 700, color: T2, alinear: 'right' });
     return c;
   }
@@ -245,7 +245,7 @@
     var it = D.items[n];
     if (it.mensaje != null) return it.mensaje;
     var saludo = 'Estimados padres de familia y docentes de *' + quien(it) + '*:';
-    var cierre = '\n\nRecuerden: el equipo llega 10 minutos antes, con la camiseta del curso, pantaloneta negra y zapatos deportivos (sin relojes, cadenas ni aretes). ' +
+    var cierre = '\n\nRecuerden: tutores y equipos deben estar con anticipación. Los jugadores vienen con la camiseta del curso, pantaloneta negra y zapatos deportivos (sin relojes, cadenas ni aretes). ' +
       '¡Alentemos con respeto! 💪';
     if (D.formato === 'historia') {
       return '🏆 *La Liga Lev* · Semana del ' + (D.semanaTexto || '') + '\n\n' + saludo + '\nEsta semana juega nuestro curso:\n\n' +
