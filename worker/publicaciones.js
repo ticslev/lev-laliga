@@ -8,12 +8,16 @@ import { formaEscudo, cintaNivel, COLOR_HEX } from './vistas/logo.js';
 import { qrRuta } from './qr.js';
 import { vistaPublicaciones } from './vistas/publicaciones.js';
 
-const SELECT = `SELECT p.id, p.dia, p.hora, p.fecha, p.lugar, p.fase, p.estado, p.local_id, p.visita_id,
+// La fecha y la confirmación salen del partido y, si faltan, del día de juego (por si el
+// partido todavía no recibió la copia de aplicarFechas).
+const SELECT = `SELECT p.id, p.dia, p.hora, COALESCE(p.fecha, dd.fecha) AS fecha, p.lugar, p.fase, p.estado, p.local_id, p.visita_id,
+    COALESCE(p.fecha_confirmada, 0) OR COALESCE(dd.confirmada, 0) AS confirmada,
     t.disciplina, t.rama, t.competencia, t.nivel,
     l.nombre AS l_nombre, l.sigla AS l_sigla, l.color AS l_color, l.curso_id AS l_curso, l.exhibicion AS l_exh,
     v.nombre AS v_nombre, v.sigla AS v_sigla, v.color AS v_color, v.curso_id AS v_curso, v.exhibicion AS v_exh
   FROM partidos p JOIN torneos t ON t.id = p.torneo_id
-  JOIN equipos l ON l.id = p.local_id JOIN equipos v ON v.id = p.visita_id`;
+  JOIN equipos l ON l.id = p.local_id JOIN equipos v ON v.id = p.visita_id
+  LEFT JOIN dias_juego dd ON dd.numero = p.dia`;
 
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -47,7 +51,7 @@ function partidoPara(p, lado, origen) {
   const fecha = p.fecha ? p.fecha.slice(0, 10) : null;
   return {
     id: p.id, dia: p.dia, fecha, fechaTexto: fechaLarga(fecha), hora: p.hora || (p.fecha || '').slice(11, 16) || '',
-    porConfirmar: p.estado === 'programado' && !p.fecha_confirmada,
+    porConfirmar: p.estado === 'programado' && !p.confirmada,
     cancha: p.lugar || '', disciplina: p.disciplina, rama: p.rama, competencia: p.competencia,
     rival: equipoDe(p, rival), url: `${origen}/partido/${p.id}/`, fase: p.fase,
   };
@@ -85,7 +89,8 @@ export async function rutaPublicaciones(request, env, url, yo) {
     try { d = await request.json(); } catch { return error('Datos no válidos.'); }
     const curso = entero(d.curso, 1, 1e9);
     const clave = /^(dia|semana):[\w-]{1,20}$/.test(d.clave || '') ? d.clave : null;
-    const formato = d.formato === 'historia' ? 'historia' : 'post';
+    // En el post del día se guarda por partido (curso = id del partido, formato «partido»).
+    const formato = d.formato === 'historia' ? 'historia' : d.formato === 'partido' ? 'partido' : 'post';
     if (!curso || !clave || typeof d.huella !== 'string') return error('Datos no válidos.');
     await ejecutar(db, `INSERT INTO publicaciones (curso_id, clave, formato, huella, por, fecha) VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT (curso_id, clave, formato) DO UPDATE SET huella = excluded.huella, por = excluded.por, fecha = excluded.fecha`,
@@ -118,7 +123,9 @@ export async function rutaPublicaciones(request, env, url, yo) {
     clave = `semana:d${dia.numero}`;
   }
 
-  // Agrupar por paralelo (curso). Los equipos de profes no tienen curso: no llevan publicación.
+  if (modo === 'dia') return html(vistaPublicaciones(await postsPorPartido(db, { yo, dias, dia, clave, partidos, hoy, origen })));
+
+  // Historia de la semana: agrupar por paralelo (curso). Los equipos de profes no tienen curso: no llevan historia.
   const porCurso = new Map();
   for (const p of partidos) {
     for (const lado of ['l', 'v']) {
@@ -142,10 +149,12 @@ export async function rutaPublicaciones(request, env, url, yo) {
     const datos = it.partidos.map((x) => [x.id, x.fecha, x.hora, x.cancha, x.rival.nombre, x.competencia, x.porConfirmar ? 'pc' : ''].join('|')).join(';');
     const h = huella(datos);
     const env = enviados.get(it.curso);
+    const cursoTexto = conGrado(it.equipo.nombre, c?.nivel);
     return {
       ...it,
+      titulo: [cursoTexto, it.equipo.nombre].filter(Boolean).join(' '),
       // Si el nombre del equipo ya trae el grado («3RO EGB CREATIVOS»), no se repite.
-      cursoTexto: c && !it.equipo.nombre.toLocaleUpperCase('es').startsWith(String(c.nivel).toLocaleUpperCase('es') + ' ') ? c.nivel : '',
+      cursoTexto,
       partidos: it.partidos.map((x) => ({ ...x, qr: modo === 'dia' ? qrDe(x.url) : null })),
       fondo: fondoNivel(c?.nivel),
       huella: h,
@@ -158,6 +167,48 @@ export async function rutaPublicaciones(request, env, url, yo) {
     qrSitio: qrDe(`${origen}/`),
     semanaTexto: rango ? `${fechaLarga(rango[0])} al ${fechaLarga(rango[1])}` : modo === 'semana' ? `días de juego ${dia.numero} al ${dia.numero + 4}` : '',
   }));
+}
+
+// Si el nombre del equipo ya trae el grado («3RO EGB CREATIVOS»), no se repite.
+function conGrado(nombre, nivel) {
+  if (!nivel) return '';
+  return String(nombre).toLocaleUpperCase('es').startsWith(String(nivel).toLocaleUpperCase('es') + ' ') ? '' : nivel;
+}
+
+// Post del día: UNO por partido, con los dos equipos frente a frente. La misma imagen y el mismo
+// mensaje sirven para el chat de los dos cursos.
+async function postsPorPartido(db, { yo, dias, dia, clave, partidos, hoy, origen }) {
+  const ids = [...new Set(partidos.flatMap((p) => [p.l_curso, p.v_curso]).filter(Boolean))];
+  const cursos = new Map((ids.length ? await todos(db, `SELECT id, nivel FROM cursos WHERE id IN (${ids.join(',')})`) : []).map((c) => [c.id, c]));
+  const formato = 'partido';
+  const enviados = new Map((await todos(db, 'SELECT curso_id, huella FROM publicaciones WHERE clave = ? AND formato = ?', clave, formato))
+    .map((x) => [x.curso_id, x]));
+  const qrs = new Map();
+  const qrDe = (texto) => { if (!qrs.has(texto)) qrs.set(texto, qrRuta(texto)); return qrs.get(texto); };
+  const lado = (p, l) => {
+    const eq = equipoDe(p, l);
+    const nivel = p[`${l}_exh`] ? null : cursos.get(p[`${l}_curso`])?.nivel;
+    const cursoTexto = conGrado(eq.nombre, nivel);
+    return { ...eq, cursoTexto, completo: [cursoTexto, eq.nombre].filter(Boolean).join(' '), nivel };
+  };
+  const items = partidos.map((p) => {
+    const local = lado(p, 'l');
+    const visita = lado(p, 'v');
+    const x = partidoPara(p, 'l', origen);
+    const datos = [p.id, x.fecha, x.hora, x.cancha, local.nombre, visita.nombre, x.competencia, x.porConfirmar ? 'pc' : ''].join('|');
+    const h = huella(datos);
+    const env = enviados.get(p.id);
+    return {
+      curso: p.id, // clave del registro de enviado
+      titulo: `${local.completo} vs ${visita.completo}`,
+      local, visita, equipo: local,
+      partidos: [{ ...x, qr: qrDe(x.url) }],
+      fondo: fondoNivel(local.nivel || visita.nivel),
+      huella: h,
+      estado: !env ? 'nuevo' : env.huella === h ? 'enviado' : 'cambio',
+    };
+  });
+  return { yo, dias, dia, modo: 'dia', clave, formato, rango: null, items, hoy, qrSitio: qrDe(`${origen}/`), semanaTexto: '' };
 }
 
 export async function registrarEnvio(db, yo, texto) {

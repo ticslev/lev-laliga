@@ -107,7 +107,47 @@
   }
 
   // Post del día: 1080 × 1350.
-  function quien(it) { return [it.cursoTexto, it.equipo.nombre].filter(Boolean).join(' '); }
+  function quien(it) { return it.titulo || [it.cursoTexto, it.equipo.nombre].filter(Boolean).join(' '); }
+
+  // Post del partido (uno por partido, los dos equipos frente a frente): 1080 × 1350.
+  function dibujarPartido(R, it) {
+    var c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
+    var x = c.getContext('2d'), p = it.partidos[0], A = it.local, B = it.visita;
+    var f = it.fondo || { brillo: '#3b1d8f', base: NOCHE };
+    var g = x.createRadialGradient(540, 700, 0, 540, 700, 900); g.addColorStop(0, f.brillo); g.addColorStop(0.7, f.base); g.addColorStop(1, f.base);
+    x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
+    // Un resplandor del color de cada equipo detrás de su escudo
+    [[A, 230], [B, 850]].forEach(function (q) {
+      var h = x.createRadialGradient(q[1], 700, 0, q[1], 700, 330); h.addColorStop(0, q[0].hex + '77'); h.addColorStop(1, q[0].hex + '00');
+      x.fillStyle = h; x.fillRect(0, 380, 1080, 640);
+    });
+    x.save(); x.translate(540, 1090); x.rotate(-8 * Math.PI / 180); x.fillStyle = ORO; x.fillRect(-800, -50, 1600, 100); x.fillStyle = '#26b0a4'; x.fillRect(-800, 66, 1600, 22); x.restore();
+    cabecera(x, R, 'DÍA DE JUEGO ' + p.dia);
+    var rel = relativo(p.fecha).replace('JUEGA', 'JUEGAN');
+    texto(x, rel, 540, 300, { tam: 120, peso: 800, familia: TIT, color: ORO, alinear: 'center', max: 980 });
+    texto(x, p.fecha ? mayus(p.fechaTexto) + (p.porConfirmar ? ' · POR CONFIRMAR' : '') : 'FECHA POR CONFIRMAR', 540, 380, { tam: 50, peso: 700, familia: TIT, color: p.porConfirmar || !p.fecha ? ORO : '#fff', alinear: 'center', max: 980 });
+    // Frente a frente
+    escudo(x, A, 130, 440, 200, true);
+    escudo(x, B, 750, 440, 200, true);
+    texto(x, 'VS', 540, 600, { tam: 110, peso: 800, familia: TIT, color: ORO, alinear: 'center' });
+    [[A, 230], [B, 850]].forEach(function (q) {
+      texto(x, mayus(q[0].nombre), q[1], 740, { tam: 54, peso: 800, familia: TIT, alinear: 'center', max: 440 });
+      if (q[0].cursoTexto) texto(x, q[0].cursoTexto, q[1], 784, { tam: 28, peso: 600, color: T2, alinear: 'center', max: 440 });
+    });
+    // Tarjeta: deporte, hora, cancha y QR
+    x.save(); x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = 40; x.shadowOffsetY = 18;
+    x.fillStyle = f.base; redondo(x, 60, 850, 960, 300, 44); x.fill(); x.restore();
+    x.fillStyle = SUP; redondo(x, 60, 850, 960, 300, 44); x.fill();
+    x.strokeStyle = LINEA; x.lineWidth = 2; redondo(x, 60, 850, 960, 300, 44); x.stroke();
+    icono(x, R, p.disciplina, p.rama, 96, 882, 56);
+    texto(x, p.competencia + (p.fase && p.fase !== 'grupos' ? ' · ' + (p.fase === 'semifinal' ? 'Semifinal' : 'Final') : ''), 168, 922, { tam: 30, peso: 700, color: T2, max: 600 });
+    var w = texto(x, p.hora || '--:--', 96, 1060, { tam: 120, peso: 800, familia: TIT, color: ORO });
+    texto(x, p.cancha || 'Cancha por confirmar', 96, 1112, { tam: 32, peso: 600, color: '#efeaff', max: 680 });
+    if (p.qr) { qr(x, p.qr, 830, 898, 156); texto(x, 'En vivo', 908, 1090, { tam: 20, peso: 700, color: T3, alinear: 'center' }); }
+    texto(x, '¡Alentemos con respeto! Tutores y equipos 10 minutos antes.', 60, 1300, { tam: 24, peso: 600, color: T2, max: 700 });
+    texto(x, 'laliga.lev.edu.ec', 1020, 1300, { tam: 24, peso: 700, color: T2, alinear: 'right' });
+    return c;
+  }
 
   function dibujarPost(R, it) {
     var c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
@@ -180,7 +220,7 @@
   }
 
   function lienzo(n) {
-    return recursos.then(function (R) { return D.formato === 'historia' ? dibujarHistoria(R, D.items[n]) : dibujarPost(R, D.items[n]); });
+    return recursos.then(function (R) { var it = D.items[n]; return D.formato === 'historia' ? dibujarHistoria(R, it) : it.local ? dibujarPartido(R, it) : dibujarPost(R, it); });
   }
   function imagen(n) {
     if (!cache[n]) cache[n] = lienzo(n).then(function (c) { return new Promise(function (ok) { c.toBlob(ok, 'image/png'); }); });
@@ -188,7 +228,7 @@
   }
   function nombreArchivo(n) {
     var it = D.items[n];
-    var base = (D.formato === 'historia' ? 'Semana' : 'Dia' + D.dia) + '_' + quien(it).replace(/ /g, '_');
+    var base = (D.formato === 'historia' ? 'Semana' : 'Dia' + D.dia) + '_' + quien(it).replace(/ vs /g, '_vs_').replace(/ /g, '_');
     return base.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '_') + '.png';
   }
   // Mensaje para el grupo de WhatsApp de padres y docentes del curso (con formato de WhatsApp).
@@ -212,6 +252,18 @@
         '\n\nResultados y partidos en vivo: https://laliga.lev.edu.ec';
     }
     var p = it.partidos[0];
+    if (it.local) {
+      var bola = p.disciplina === 'basquet' ? '🏀' : '⚽';
+      return '🏆 *La Liga Lev* · Día de juego ' + p.dia + '\n\n' +
+        'Estimados padres de familia y docentes de *' + it.local.completo + '* y *' + it.visita.completo + '*:\n' +
+        'Les invitamos al juego de:\n\n' +
+        bola + ' *' + p.competencia + '*\n' +
+        '*' + it.local.completo + '* vs *' + it.visita.completo + '*\n' +
+        '📅 ' + (p.fecha ? titulo(p.fechaTexto) : 'Día de juego ' + p.dia) + (p.porConfirmar ? ' _(fecha por confirmar)_' : '') + '\n' +
+        '🕑 ' + (p.hora || 'Hora por confirmar') + '\n' +
+        '📍 ' + (p.cancha || 'Cancha por confirmar') + cierre +
+        '\n\nSigan el partido en vivo: ' + p.url;
+    }
     return '🏆 *La Liga Lev* · Día de juego ' + p.dia + '\n\n' + saludo + '\nLes invitamos al juego de:\n\n' +
       it.partidos.map(function (q) { return lineaPartido(q, true); }).join('\n\n') + cierre +
       '\n\nSigan el partido en vivo: ' + p.url;
