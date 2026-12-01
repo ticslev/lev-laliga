@@ -137,6 +137,15 @@ export async function convocadosDe(db, equipoId) {
 // Lista pública del curso para la página del partido: nombre corto (nombre + inicial),
 // camiseta si está en la nómina de ese partido, y sus goles/puntos y tarjetas en él.
 export async function alumnosDelPartido(db, partidoId, equipoId) {
+  // Equipo sin curso (profes, exhibición): sus jugadores cargados en el panel.
+  const eq = await uno(db, 'SELECT curso_id FROM equipos WHERE id = ?', equipoId);
+  if (eq && !eq.curso_id) {
+    return todos(db, `SELECT j.id, j.nombre, n.camiseta, (n.jugador_id IS NOT NULL) AS en_nomina, 1 AS sin_curso,
+        COALESCE((SELECT SUM(ev.valor) FROM eventos ev WHERE ev.partido_id = ?1 AND ev.jugador_id = j.id AND ev.tipo = 'gol' AND ev.anulado = 0
+          AND ev.duplicado_de IS NULL AND (ev.detalle IS NULL OR ev.detalle != 'autogol')), 0) AS anotados
+      FROM jugadores j LEFT JOIN nominas n ON n.jugador_id = j.id AND n.partido_id = ?1
+      WHERE j.equipo_id = ?2 AND j.activo = 1 ORDER BY j.nombre`, partidoId, equipoId);
+  }
   return todos(db, `SELECT a.id, a.nombre, MAX(n.camiseta) AS camiseta, MAX(n.jugador_id IS NOT NULL) AS en_nomina,
       COALESCE((SELECT SUM(ev.valor) FROM eventos ev JOIN jugadores j2 ON j2.id = ev.jugador_id
         WHERE ev.partido_id = ?1 AND j2.alumno_id = a.id AND ev.tipo = 'gol' AND ev.anulado = 0 AND ev.duplicado_de IS NULL
@@ -155,6 +164,14 @@ export async function alumnosDelPartido(db, partidoId, equipoId) {
 // Ficha de equipo: todo el curso (nombre + inicial) con lo que lleva en el torneo:
 // partidos en nómina, goles o puntos, tarjetas, y camiseta/capitán si ya jugó.
 export async function alumnosDeFicha(db, equipoId) {
+  const eq = await uno(db, 'SELECT curso_id FROM equipos WHERE id = ?', equipoId);
+  if (eq && !eq.curso_id) {
+    return todos(db, `SELECT j.id, j.nombre, j.dorsal, j.capitan, 1 AS sin_curso,
+        (SELECT COUNT(DISTINCT n.partido_id) FROM nominas n WHERE n.jugador_id = j.id) AS pj,
+        COALESCE((SELECT SUM(ev.valor) FROM eventos ev WHERE ev.jugador_id = j.id AND ev.tipo = 'gol' AND ev.anulado = 0 AND ev.duplicado_de IS NULL
+          AND (ev.detalle IS NULL OR ev.detalle != 'autogol')), 0) AS anotados
+      FROM jugadores j WHERE j.equipo_id = ?1 AND j.activo = 1 ORDER BY j.nombre`, equipoId);
+  }
   return todos(db, `SELECT a.id, a.nombre, COALESCE((SELECT n.camiseta FROM nominas n JOIN jugadores j2 ON j2.id = n.jugador_id
         WHERE j2.alumno_id = a.id AND n.equipo_id = ?1 AND n.camiseta IS NOT NULL ORDER BY n.partido_id DESC LIMIT 1), MAX(j.dorsal)) AS dorsal,
       MAX(j.capitan) AS capitan,

@@ -218,7 +218,7 @@ export function vistaEquipos({ torneos, torneo, equipos, enVivo }) {
   const cuerpo = `<div class="contenedor seccion">
 <div class="cabeza-pagina"><div><p class="sobretitulo">Fichas de equipo</p><h1 class="titulo-pagina">EQUIPOS</h1></div></div>
 ${torneos.length ? selectorTorneos(torneos, torneo, '/equipos/') : ''}
-${equipos.length ? `<div class="grilla-tarjetas">${equipos.map((q) => `<a class="tarjeta tarjeta-equipo" href="/equipos/${q.id}/">${escudo(q.nombre, q.sigla, q.color, 'm', torneo?.nivel)}<b>${e(q.nombre)}</b><span>${q.exhibicion ? 'Exhibición' : q.alumnos ? `${q.alumnos} alumnos` : `${q.jugadores} jugadores`}</span></a>`).join('')}</div>` : vacio('Todavía no hay equipos.')}
+${equipos.length ? `<div class="grilla-tarjetas">${equipos.map((q) => `<a class="tarjeta tarjeta-equipo" href="/equipos/${q.id}/">${escudo(q.nombre, q.sigla, q.color, 'm', torneo?.nivel)}<b>${e(q.nombre)}</b><span>${q.exhibicion ? `Exhibición${q.jugadores ? ` · ${q.jugadores} jugadores` : ''}` : q.alumnos ? `${q.alumnos} alumnos` : `${q.jugadores} jugadores`}</span></a>`).join('')}</div>` : vacio('Todavía no hay equipos.')}
 </div>`;
   return pagina({ titulo: 'Equipos', actual: 'equipos', cuerpo, enVivo });
 }
@@ -226,8 +226,8 @@ ${equipos.length ? `<div class="grilla-tarjetas">${equipos.map((q) => `<a class=
 export function vistaEquipo({ equipo, torneo, jugadores, partidos, fila, posicion, anotacionesPor, tarjetasPor, enVivo, tituloPlantilla = 'PLANTILLA', curso, alumnos = [] }) {
   const d = disciplina(torneo);
   const basquet = torneo.disciplina === 'basquet';
-  const listaCurso = alumnos.length ? `<h2 class="titulo-seccion">ALUMNOS</h2>
-<p class="nota">${alumnos.length} alumnos del curso${alumnos.some((a) => a.pj) ? ` · ${alumnos.filter((a) => a.pj).length} ya jugaron` : ''}. El número es su camiseta; PJ, los partidos en los que estuvo en la nómina.</p>
+  const listaCurso = alumnos.length ? `<h2 class="titulo-seccion">${alumnos[0].sin_curso ? 'JUGADORES' : 'ALUMNOS'}</h2>
+<p class="nota">${alumnos.length} ${alumnos[0].sin_curso ? 'jugadores' : 'alumnos del curso'}${alumnos.some((a) => a.pj) ? ` · ${alumnos.filter((a) => a.pj).length} ya jugaron` : ''}. El número es su camiseta; PJ, los partidos en los que estuvo en la nómina.</p>
 <ul class="al-lista al-ficha">${alumnos.map((a) => `<li${a.pj ? ' class="al-nomina"' : ''}><span class="alin-dorsal${a.pj ? ' c-' + e(equipo.color) : ' al-sin'}">${a.pj ? (a.dorsal ?? '–') : ''}</span><span class="al-nombre">${e(a.nombre)}${a.capitan ? ' <abbr title="Capitán">(C)</abbr>' : ''}</span>${a.pj ? `<span class="al-pj">${a.pj} PJ</span>` : ''}${a.anotados ? `<span class="al-goles">${iconoDeporte(torneo.disciplina, null, 's')}${basquet ? `${a.anotados} pts` : a.anotados}</span>` : ''}</li>`).join('')}</ul>` : '';
   const cuerpo = `<section class="heroe-equipo c-fondo-${e(equipo.color)}">
 <div class="contenedor heroe-equipo-fila entra">
@@ -267,7 +267,7 @@ export function vistaPartido({ estado, p, jugadoresLocal, jugadoresVisita, alumn
     const enNomina = lista.filter((a) => a.en_nomina).length;
     const fila = (a) => `<li${a.en_nomina ? ' class="al-nomina"' : ''}><span class="alin-dorsal${a.en_nomina ? ' c-' + e(color) : ' al-sin'}">${a.en_nomina ? (a.camiseta ?? '–') : ''}</span><span class="al-nombre">${e(a.nombre)}</span>${a.anotados ? `<span class="al-goles">${iconoDeporte(p.disciplina, null, 's')}${basquet ? `${a.anotados} pts` : a.anotados > 1 ? '×' + a.anotados : ''}</span>` : ''}</li>`;
     return `<div class="al-col al-${lado}"><h3>${escudo(nombre, sigla, color, 's', p.nivel)}<span>${e(nombre)}</span></h3>
-<p class="al-cuenta">${lista.length} alumnos${enNomina ? ` · ${enNomina} en la nómina` : ''}</p>
+<p class="al-cuenta">${lista.length} ${lista[0]?.sin_curso ? 'jugadores' : 'alumnos'}${enNomina ? ` · ${enNomina} en la nómina` : ''}</p>
 <ul class="al-lista">${orden.map(fila).join('')}</ul></div>`;
   };
   const seccionAlumnos = alumnosLocal.length || alumnosVisita.length ? `<section class="panel-oscuro alumnos-partido"><h2 class="titulo-panel">ALUMNOS</h2>

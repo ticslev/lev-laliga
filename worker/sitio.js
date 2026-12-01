@@ -104,7 +104,7 @@ export async function rutaPublica(request, env, url) {
       partidosEnJuego(db),
       equipo.curso_id ? uno(db, 'SELECT nivel, nombre FROM cursos WHERE id = ?', equipo.curso_id) : null,
     ]);
-    const alumnos = equipo.curso_id ? await alumnosDeFicha(db, equipo.id) : [];
+    const alumnos = await alumnosDeFicha(db, equipo.id);
     const i = tabla.findIndex((f) => f.id === equipo.id);
     // Plantilla: los convocados; si no hay, quienes ya anotaron o recibieron tarjetas.
     const convocados = jugadores.filter((j) => j.convocado && j.activo);
