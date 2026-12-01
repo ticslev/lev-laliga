@@ -16,18 +16,29 @@ const SELECT_PARTIDO = `SELECT p.*, t.nombre AS torneo_nombre, t.disciplina, t.n
   LEFT JOIN equipos l ON l.id = p.local_id LEFT JOIN equipos v ON v.id = p.visita_id`;
 
 // Día de juego que conviene trabajar: el de hoy, el próximo con fecha o el primero con pendientes.
-async function diaActual(db) {
-  const dias = await todos(db, `SELECT d.numero, d.fecha, COUNT(p.id) AS total,
+// Panorama de los días de juego para el panel: el de hoy (si hay), el próximo programado,
+// los días pasados con resultados pendientes y cuántos faltan por programar o confirmar.
+async function panoramaDias(db) {
+  const dias = await todos(db, `SELECT d.numero, d.fecha, d.confirmada, COUNT(p.id) AS total,
       SUM(CASE WHEN p.estado = 'finalizado' THEN 1 ELSE 0 END) AS hechos,
-      SUM(CASE WHEN p.estado IN ('en_vivo','entretiempo') THEN 1 ELSE 0 END) AS vivos
+      SUM(CASE WHEN p.estado IN ('en_vivo','entretiempo') THEN 1 ELSE 0 END) AS vivos,
+      SUM(CASE WHEN p.estado = 'programado' THEN 1 ELSE 0 END) AS pendientes
     FROM dias_juego d JOIN partidos p ON p.dia = d.numero GROUP BY d.numero ORDER BY d.numero`);
-  if (!dias.length) return null;
   const hoy = hoyEcuador();
-  return dias.find((d) => d.fecha === hoy)
-    || dias.find((d) => d.hechos < d.total && (!d.fecha || d.fecha <= hoy))
-    || dias.find((d) => d.fecha && d.fecha > hoy)
-    || dias.find((d) => d.hechos < d.total)
-    || dias[dias.length - 1];
+  const conFecha = dias.filter((d) => d.fecha).sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.numero - b.numero));
+  return {
+    hoy: dias.find((d) => d.fecha === hoy) || null,
+    proximo: conFecha.find((d) => d.fecha > hoy && d.pendientes > 0) || null,
+    atrasados: conFecha.filter((d) => d.fecha < hoy && d.pendientes > 0),
+    sinProgramar: dias.filter((d) => !d.fecha && d.pendientes > 0).length,
+    porConfirmar: conFecha.filter((d) => d.fecha >= hoy && !d.confirmada && d.pendientes > 0),
+  };
+}
+
+// Día que abre la pestaña "Resultados": hoy, o el día pasado más antiguo con resultados pendientes.
+async function diaActual(db) {
+  const pd = await panoramaDias(db);
+  return pd.hoy || pd.atrasados[0] || null;
 }
 
 // Aviso de "Guardado" que viaja en la URL después de un POST.
@@ -132,12 +143,13 @@ export async function rutaPanel(request, env, url, yo) {
       uno(db, 'SELECT COUNT(*) AS n FROM torneos'),
       uno(db, `SELECT COUNT(*) AS n FROM usuarios WHERE estado = 'pendiente'`),
     ]);
-    const dia = await diaActual(db);
+    const pd = await panoramaDias(db);
+    const dia = pd.hoy;
     const canchas = dia ? await todos(db, `SELECT COALESCE(lugar, 'Sin cancha') AS lugar, COUNT(*) AS total, SUM(estado = 'finalizado') AS hechos
       FROM partidos WHERE dia = ? GROUP BY lugar ORDER BY lugar`, dia.numero) : [];
     const sinResultado = dia ? await todos(db, `${SELECT_PARTIDO} WHERE p.dia = ? AND p.estado = 'programado' AND p.hora IS NOT NULL AND p.hora < ? AND ? >= ?
       ORDER BY p.hora LIMIT 20`, dia.numero, new Date(Date.now() - 5 * 3600 * 1000 - 30 * 60 * 1000).toISOString().slice(11, 16), hoy, dia.fecha || '9999') : [];
-    return html(vistaInicio({ yo, enJuego, hoy: deHoy, mios, sinArbitro: sinArbitro.n, hayTorneos: hayTorneos.n > 0, pendientes: yo.admin ? pendientes.n : 0, dia, canchas, sinResultado, ...avisos(url) }));
+    return html(vistaInicio({ yo, enJuego, hoy: deHoy, mios, sinArbitro: sinArbitro.n, hayTorneos: hayTorneos.n > 0, pendientes: yo.admin ? pendientes.n : 0, dia, canchas, sinResultado, panorama: pd, fechaHoy: hoy, ...avisos(url) }));
   }
 
   // Atajos de las pestañas del celular

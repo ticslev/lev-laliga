@@ -91,7 +91,7 @@ function accionesMesa(p, yo) {
 
 // ---------- Inicio ----------
 
-export function vistaInicio({ yo, enJuego, hoy, mios, sinArbitro, hayTorneos, pendientes, dia, canchas = [], sinResultado = [], aviso, errorTexto }) {
+export function vistaInicio({ yo, enJuego, hoy, mios, sinArbitro, hayTorneos, pendientes, dia, canchas = [], sinResultado = [], panorama = null, fechaHoy = '', aviso, errorTexto }) {
   if (!yo.editor) {
     return panelPagina({ titulo: 'Mis partidos', actual: 'inicio', yo, cuerpo: `
 <a class="boton-grande boton-grande-claro" href="/panel/arbitrar/"><span><b>Partidos de hoy</b><small>Si falta el ${yo.rol === 'vocal' ? 'vocal' : 'árbitro'} asignado, puedes tomar cualquier partido</small></span><span class="flecha-grande">›</span></a>
@@ -100,17 +100,40 @@ export function vistaInicio({ yo, enJuego, hoy, mios, sinArbitro, hayTorneos, pe
   }
   const pct = dia && dia.total ? dia.hechos / dia.total : 0;
   const circ = 2 * Math.PI * 32;
+  const pd = panorama || { atrasados: [], porConfirmar: [], sinProgramar: 0, proximo: null };
+  const fechaLargaHoy = fechaHoy ? (() => { const d = new Date(fechaHoy + 'T12:00:00Z'); return `${['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][d.getUTCDay()]} ${d.getUTCDate()} de ${MESES[d.getUTCMonth()]}`; })() : '';
+  const fechaDe = (f) => { const d = new Date(f + 'T12:00:00Z'); return `${['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][d.getUTCDay()]} ${d.getUTCDate()} de ${MESES[d.getUTCMonth()]}`; };
+  // Sin día de juego hoy: lo dice y muestra el próximo programado (o invita a programar).
+  const sinHoy = `<section class="dia-resumen dia-sin-hoy">
+<svg width="84" height="84" viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="32" fill="none" stroke="#2e2350" stroke-width="9"/><path d="M27 38h22" stroke="#9f95c4" stroke-width="5" stroke-linecap="round"/></svg>
+<div><p class="dr-fecha">HOY · ${e(fechaLargaHoy.toUpperCase())}</p><h2>${pd.proximo ? 'SIN PARTIDOS HOY' : 'SIN FECHAS PROGRAMADAS'}</h2>
+<p class="dr-sub">${pd.proximo ? `Próximo: <b>Día ${pd.proximo.numero}</b> · ${e(fechaDe(pd.proximo.fecha))} · ${pd.proximo.pendientes} ${pd.proximo.pendientes === 1 ? 'partido' : 'partidos'}${pd.proximo.confirmada ? '' : ' <span class="chip-pend">Por confirmar</span>'}` : 'Hoy no hay partidos programados.'}</p></div>
+</section>
+${pd.proximo ? `<a class="boton-grande boton-grande-claro" href="/panel/dias/${pd.proximo.numero}/"><span><b>Ver el día ${pd.proximo.numero}</b><small>${e(fechaDe(pd.proximo.fecha))}</small></span><span class="flecha-grande">›</span></a>`
+    : `<a class="boton-grande" href="/panel/dias/"><span><b>Programar semana</b><small>Elige qué día de juego va cada día; el Comité lo confirma</small></span><span class="flecha-grande">›</span></a>`}`;
+  // Tareas pendientes (solo las que existen).
+  const tareas = [
+    ...pd.atrasados.slice(0, 4).map((d) => ({ texto: `<b>Día ${d.numero}</b> · ${e(fechaDe(d.fecha))} · ${d.pendientes} ${d.pendientes === 1 ? 'partido' : 'partidos'} sin resultado`, boton: 'Cargar resultados', href: `/panel/dias/${d.numero}/`, tono: 'rojo' })),
+    ...(pd.atrasados.length > 4 ? [{ texto: `Y ${pd.atrasados.length - 4} días más con resultados pendientes`, boton: 'Ver días', href: '/panel/dias/', tono: 'rojo' }] : []),
+    ...(yo.comite && pd.porConfirmar.length ? [{ texto: `<b>${pd.porConfirmar.length} ${pd.porConfirmar.length === 1 ? 'día programado espera' : 'días programados esperan'}</b> la confirmación del Comité`, boton: 'Confirmar', href: '/panel/comite/?v=fechas', tono: 'oro' }] : []),
+    ...(!yo.comite && pd.porConfirmar.length ? [{ texto: `${pd.porConfirmar.length} ${pd.porConfirmar.length === 1 ? 'día programado está' : 'días programados están'} por confirmar (los aprueba el Comité)`, boton: 'Ver', href: '/panel/dias/', tono: 'oro' }] : []),
+    ...(pd.sinProgramar ? [{ texto: `<b>${pd.sinProgramar} ${pd.sinProgramar === 1 ? 'día de juego' : 'días de juego'}</b> sin fecha`, boton: 'Programar semana', href: '/panel/dias/', tono: '' }] : []),
+    ...(sinArbitro ? [{ texto: `<b>${sinArbitro}</b> ${sinArbitro === 1 ? 'partido próximo' : 'partidos próximos'} sin árbitro`, boton: 'Asignar', href: '/panel/asignar/', tono: '' }] : []),
+    ...(pendientes ? [{ texto: `<b>${pendientes}</b> ${pendientes === 1 ? 'persona espera' : 'personas esperan'} un rol`, boton: 'Revisar', href: '/panel/usuarios/', tono: '' }] : []),
+  ];
+  const listaTareas = tareas.length ? `<h2 class="subtitulo-panel">Pendientes</h2><div class="caja tareas">${tareas.map((t) => `<div class="tarea${t.tono ? ' tarea-' + t.tono : ''}"><span>${t.texto}</span><a class="boton boton-chico boton-claro" href="${t.href}">${t.boton}</a></div>`).join('')}</div>` : '';
   const cuerpo = `
+${!dia && hayTorneos ? sinHoy : ''}
 ${dia ? `<section class="dia-resumen">
 <svg width="84" height="84" viewBox="0 0 76 76" role="img" aria-label="${dia.hechos} de ${dia.total} resultados cargados"><circle cx="38" cy="38" r="32" fill="none" stroke="#2e2350" stroke-width="9"/><circle cx="38" cy="38" r="32" fill="none" stroke="#f5b82e" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(pct * circ).toFixed(1)} ${circ.toFixed(1)}" transform="rotate(-90 38 38)"/><text x="38" y="44" text-anchor="middle" fill="#fff" font-family="Barlow Condensed, sans-serif" font-weight="800" font-size="20">${dia.hechos}/${dia.total}</text></svg>
-<div><p class="dr-fecha">${dia.fecha ? e(fechaCorta(dia.fecha, { hora: false })).toUpperCase() : 'SIN FECHA'}</p><h2>DÍA DE JUEGO ${dia.numero}</h2><p class="dr-sub">${dia.vivos ? `${dia.vivos} en vivo · ` : ''}${dia.total - dia.hechos} sin resultado</p></div>
+<div><p class="dr-fecha">HOY · ${e(fechaLargaHoy.toUpperCase())}${dia.confirmada ? '' : ' <span class="chip-pend">Por confirmar</span>'}</p><h2>DÍA DE JUEGO ${dia.numero}</h2><p class="dr-sub">${dia.vivos ? `${dia.vivos} en vivo · ` : ''}${dia.total - dia.hechos} sin resultado</p></div>
 </section>
 <a class="boton-grande" href="/panel/dias/${dia.numero}/"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg><span><b>Cargar resultados</b><small>${sinResultado.length ? `${sinResultado.length} ${sinResultado.length === 1 ? 'partido ya jugado espera' : 'partidos ya jugados esperan'} quién ganó` : 'Toca al equipo que ganó, en un toque'}</small></span><span class="flecha-grande">›</span></a>
 ${canchas.length > 1 ? `<div class="por-cancha">${canchas.map((c) => `<div><b>${e(c.lugar.replace(/^Cancha (de )?/i, ''))}</b><span>${c.hechos || 0}/${c.total}</span></div>`).join('')}</div>` : ''}` : ''}
 ${!hayTorneos ? `<div class="caja caja-destacada"><h2>Empecemos</h2><p>Crea el primer torneo (por ejemplo “Fútbol · Básica Superior”), agrega los equipos y genera el fixture automático.</p>
 <div class="fila-botones"><a class="boton boton-morado" href="/panel/torneos/">Crear un torneo</a>
 ${yo.admin ? `<form method="post" action="/panel/ejemplo"><button class="boton boton-claro">Cargar datos de ejemplo</button></form>` : ''}</div></div>` : ''}
-${pendientes ? `<p class="aviso">Hay ${pendientes} ${pendientes === 1 ? 'persona esperando' : 'personas esperando'} un rol. <a href="/panel/usuarios/">Revisar</a></p>` : ''}
+${listaTareas}
 <div class="cifras">
 <div class="cifra"><span>En vivo ahora</span><b class="${enJuego.length ? 'rojo' : ''}">${enJuego.length}</b></div>
 <div class="cifra"><span>Partidos de hoy</span><b>${hoy.length}</b></div>
@@ -120,7 +143,7 @@ ${enJuego.length ? `<h2 class="subtitulo-panel">En vivo</h2><div class="caja">${
 <h2 class="subtitulo-panel">Hoy</h2>
 <div class="caja">${hoy.length ? hoy.map((p) => filaPanelPartido(p, yo)).join('') : '<p class="vacio-panel">No hay partidos programados para hoy.</p>'}</div>
 ${mios.length ? `<h2 class="subtitulo-panel">Asignados a ti</h2><div class="caja">${mios.map((p) => filaPanelPartido(p, yo)).join('')}</div>` : ''}
-${dia && dia.fecha && dia.hechos < dia.total ? `<form method="post" action="/panel/dias/" class="caja formulario" data-confirmar="¿Posponer el día ${dia.numero}? Este día y los siguientes se corren al próximo día de clases.">
+${dia && dia.hechos < dia.total ? `<form method="post" action="/panel/dias/" class="caja formulario" data-confirmar="¿Posponer el día ${dia.numero}? Este día y los siguientes se corren al próximo día de clases.">
 <h2 class="subtitulo-caja">¿Llueve o se suspende?</h2>
 <p class="nota-panel">Los partidos del día ${dia.numero} pasan al siguiente día de clases y todo el calendario se corre.</p>
 <input type="hidden" name="accion" value="posponer"><input type="hidden" name="dia" value="${dia.numero}">

@@ -1225,3 +1225,14 @@ body.con-cinta .cabecera-fila { padding-bottom: 6px; }
 .semana-cal { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: 26px 0 8px; font-family: var(--titulo); font-size: 22px; letter-spacing: .02em; text-transform: uppercase; }
 .tira-dia.tira-pend small { color: #ffcd5c; display: inline-flex; align-items: center; gap: 3px; }
 .tira-dia .punto-pend { width: 6px; height: 6px; border-radius: 50%; background: #f5b82e; display: inline-block; }
+
+/* Panel · Hoy sin partidos y pendientes */
+.dia-sin-hoy h2 { font-size: 26px; }
+.dia-sin-hoy .dr-sub b { color: #fff; }
+.tareas { padding: 4px 0; }
+.tarea { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-left: 4px solid #d8cff0; }
+.tarea + .tarea { border-top: 1px solid #eee9f7; }
+.tarea-rojo { border-left-color: #e0435a; }
+.tarea-oro { border-left-color: #e0a100; }
+.tarea span { font-size: 14px; line-height: 1.35; }
+.tarea .boton { flex: none; }
