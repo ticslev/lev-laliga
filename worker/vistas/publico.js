@@ -188,7 +188,7 @@ ${finales.length ? `<section class="panel-claro seccion-final"><h2 class="titulo
 
 // ---------- Posiciones ----------
 
-export function vistaPosiciones({ torneos, torneo, tabla, anotadoresLista, fair, susp, enVivo, posFinales = [] }) {
+export function vistaPosiciones({ torneos, torneo, tabla, anotadoresLista, fair, enVivo, posFinales = [] }) {
   if (!torneo) {
     return pagina({ titulo: 'Posiciones', actual: 'posiciones', enVivo, cuerpo: `<div class="contenedor seccion"><h1 class="titulo-pagina">POSICIONES</h1>${vacio('Todavía no hay torneos publicados.')}</div>` });
   }
@@ -201,10 +201,9 @@ ${selectorTorneos(torneos, torneo, '/posiciones/')}
 ${posFinales.length ? `<div class="finales-tabla"><h3 class="grupo-titulo">Fase final</h3>${posFinales.map((p) => filaPartido(p)).join('')}</div>` : ''}</div>
 <div class="grilla-2 seccion">
 ${d.anotadores ? `<section class="panel-oscuro" id="anotadores"><h2 class="titulo-panel">${e(d.anotadores.toUpperCase())}</h2><p class="nota">Se actualiza con cada anotación que registra el árbitro.</p>${listaAnotadores(anotadoresLista, d.unidad)}</section>` : ''}
-${d.tarjetas || d.faltas ? `<section class="panel-oscuro"><h2 class="titulo-panel">FAIR PLAY</h2><p class="nota">${d.faltas ? 'Técnica = 1 punto, descalificante = 3' : 'Amarilla = 1 punto, roja = 3'}. Menos es mejor; desempata la tabla.</p>
-<div class="tabla-caja"><table class="tabla tabla-oscura"><thead><tr><th scope="col" class="izq">Equipo</th><th scope="col"><abbr title="${d.faltas ? 'Técnicas' : 'Amarillas'}">${d.faltas ? 'TEC' : 'AM'}</abbr></th><th scope="col"><abbr title="${d.faltas ? 'Descalificantes' : 'Rojas'}">${d.faltas ? 'DES' : 'RO'}</abbr></th><th scope="col">PTS</th></tr></thead>
-<tbody>${fair.map((f) => `<tr><td class="izq">${e(f.nombre)}</td><td>${f.amarillas}</td><td>${f.rojas}</td><td class="pts">${f.puntos}</td></tr>`).join('')}</tbody></table></div>
-<div class="suspendidos"><h3>No juegan el próximo partido</h3>${susp.length ? susp.map((s) => `<p><span class="tarjeta-mini roja" aria-hidden="true"></span><b>${e(s.nombre)}</b> <span>${e(s.equipo)} · ${e(s.motivo)}</span></p>`).join('') : '<p class="nota">Nadie está suspendido.</p>'}</div>
+${d.tarjetas || d.faltas ? `<section class="panel-oscuro"><h2 class="titulo-panel">FAIR PLAY</h2><p class="nota">Puntos de disciplina de cada equipo. Menos es mejor; desempata la tabla (${torneo.disciplina === 'basquet' ? 'Art. 33' : 'Art. 25'}).</p>
+<div class="tabla-caja"><table class="tabla tabla-oscura"><thead><tr><th scope="col" class="izq">Equipo</th><th scope="col">PTS</th></tr></thead>
+<tbody>${fair.map((f) => `<tr><td class="izq">${e(f.nombre)}</td><td class="pts">${f.puntos}</td></tr>`).join('')}</tbody></table></div>
 </section>` : ''}
 </div>
 ${torneo.reglamento ? `<section class="panel-oscuro seccion"><h2 class="titulo-panel">REGLAMENTO</h2><div class="texto-largo">${e(torneo.reglamento).replace(/\n/g, '<br>')}</div></section>` : ''}
@@ -228,7 +227,7 @@ export function vistaEquipo({ equipo, torneo, jugadores, partidos, fila, posicio
   const basquet = torneo.disciplina === 'basquet';
   const listaCurso = alumnos.length ? `<h2 class="titulo-seccion">ALUMNOS</h2>
 <p class="nota">${alumnos.length} alumnos del curso${alumnos.some((a) => a.pj) ? ` · ${alumnos.filter((a) => a.pj).length} ya jugaron` : ''}. El número es su camiseta; PJ, los partidos en los que estuvo en la nómina.</p>
-<ul class="al-lista al-ficha">${alumnos.map((a) => `<li${a.pj ? ' class="al-nomina"' : ''}><span class="alin-dorsal${a.pj ? ' c-' + e(equipo.color) : ' al-sin'}">${a.pj ? (a.dorsal ?? '–') : ''}</span><span class="al-nombre">${e(a.nombre)}${a.capitan ? ' <abbr title="Capitán">(C)</abbr>' : ''}</span>${a.pj ? `<span class="al-pj">${a.pj} PJ</span>` : ''}${a.anotados ? `<span class="al-goles">${iconoDeporte(torneo.disciplina, null, 's')}${basquet ? `${a.anotados} pts` : a.anotados}</span>` : ''}${a.amarillas ? `<span class="al-tar"><i class="ic-tarjeta ic-amarilla" title="Amarillas"></i>${a.amarillas > 1 ? a.amarillas : ''}</span>` : ''}${a.rojas ? `<span class="al-tar"><i class="ic-tarjeta ic-roja" title="Rojas"></i>${a.rojas > 1 ? a.rojas : ''}</span>` : ''}</li>`).join('')}</ul>` : '';
+<ul class="al-lista al-ficha">${alumnos.map((a) => `<li${a.pj ? ' class="al-nomina"' : ''}><span class="alin-dorsal${a.pj ? ' c-' + e(equipo.color) : ' al-sin'}">${a.pj ? (a.dorsal ?? '–') : ''}</span><span class="al-nombre">${e(a.nombre)}${a.capitan ? ' <abbr title="Capitán">(C)</abbr>' : ''}</span>${a.pj ? `<span class="al-pj">${a.pj} PJ</span>` : ''}${a.anotados ? `<span class="al-goles">${iconoDeporte(torneo.disciplina, null, 's')}${basquet ? `${a.anotados} pts` : a.anotados}</span>` : ''}</li>`).join('')}</ul>` : '';
   const cuerpo = `<section class="heroe-equipo c-fondo-${e(equipo.color)}">
 <div class="contenedor heroe-equipo-fila entra">
 ${escudo(equipo.nombre, equipo.sigla, equipo.color, 'xl', torneo?.nivel)}
@@ -241,11 +240,10 @@ ${escudo(equipo.nombre, equipo.sigla, equipo.color, 'xl', torneo?.nivel)}
 ${listaCurso || `<h2 class="titulo-seccion">${e(tituloPlantilla)}</h2>
 ${jugadores.length ? `<div class="grilla-jugadores">${jugadores.filter((j) => j.activo).map((j) => {
     const an = anotacionesPor.get(j.id) || 0;
-    const ta = tarjetasPor.get(j.id) || { amarillas: 0, rojas: 0 };
     const ini = j.nombre.split(/\s+/).map((x) => x[0]).join('').slice(0, 2).toUpperCase();
     return `<div class="jugador">${j.dorsal != null ? `<span class="j-dorsal">${j.dorsal}</span>` : ''}<span class="j-avatar c-${e(equipo.color)}">${e(ini)}</span><b>${e(j.nombre)}</b><span class="j-pos">${e([j.posicion, j.capitan ? 'Capitán' : ''].filter(Boolean).join(' · ') || 'Jugador')}</span>
-<span class="j-stats">${d.anotadores ? `<span>${an} ${an === 1 ? d.unidad.replace(/s$/, '') : d.unidad}</span>` : ''}${ta.amarillas ? `<span><span class="tarjeta-mini amarilla" aria-label="amarillas"></span>${ta.amarillas}</span>` : ''}${ta.rojas ? `<span><span class="tarjeta-mini roja" aria-label="rojas"></span>${ta.rojas}</span>` : ''}</span></div>`;
-  }).join('')}</div>` : vacio(equipo.exhibicion ? 'Equipo de exhibición.' : 'Aquí aparecerán los convocados y quienes anoten o reciban tarjetas.')}`}
+<span class="j-stats">${d.anotadores ? `<span>${an} ${an === 1 ? d.unidad.replace(/s$/, '') : d.unidad}</span>` : ''}</span></div>`;
+  }).join('')}</div>` : vacio(equipo.exhibicion ? 'Equipo de exhibición.' : 'Aquí aparecerán los convocados y quienes anoten.')}`}
 <h2 class="titulo-seccion">PARTIDOS</h2>
 <div class="panel-lista">${partidos.length ? partidos.map((p) => filaPartido(p)).join('') : vacio('Sin partidos todavía.')}</div>
 </div>
@@ -266,7 +264,7 @@ export function vistaPartido({ estado, p, jugadoresLocal, jugadoresVisita, alumn
   const listaAlumnos = (lado, nombre, sigla, color, lista) => {
     const orden = [...lista.filter((a) => a.en_nomina).sort((x, y) => (x.camiseta ?? 999) - (y.camiseta ?? 999)), ...lista.filter((a) => !a.en_nomina)];
     const enNomina = lista.filter((a) => a.en_nomina).length;
-    const fila = (a) => `<li${a.en_nomina ? ' class="al-nomina"' : ''}><span class="alin-dorsal${a.en_nomina ? ' c-' + e(color) : ' al-sin'}">${a.en_nomina ? (a.camiseta ?? '–') : ''}</span><span class="al-nombre">${e(a.nombre)}</span>${a.anotados ? `<span class="al-goles">${iconoDeporte(p.disciplina, null, 's')}${basquet ? `${a.anotados} pts` : a.anotados > 1 ? '×' + a.anotados : ''}</span>` : ''}${'<i class="ic-tarjeta ic-amarilla" title="Amarilla"></i>'.repeat(a.amarillas || 0)}${'<i class="ic-tarjeta ic-roja" title="Roja"></i>'.repeat(a.rojas || 0)}</li>`;
+    const fila = (a) => `<li${a.en_nomina ? ' class="al-nomina"' : ''}><span class="alin-dorsal${a.en_nomina ? ' c-' + e(color) : ' al-sin'}">${a.en_nomina ? (a.camiseta ?? '–') : ''}</span><span class="al-nombre">${e(a.nombre)}</span>${a.anotados ? `<span class="al-goles">${iconoDeporte(p.disciplina, null, 's')}${basquet ? `${a.anotados} pts` : a.anotados > 1 ? '×' + a.anotados : ''}</span>` : ''}</li>`;
     return `<div class="al-col al-${lado}"><h3>${escudo(nombre, sigla, color, 's', p.nivel)}<span>${e(nombre)}</span></h3>
 <p class="al-cuenta">${lista.length} alumnos${enNomina ? ` · ${enNomina} en la nómina` : ''}</p>
 <ul class="al-lista">${orden.map(fila).join('')}</ul></div>`;

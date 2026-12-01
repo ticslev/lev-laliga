@@ -72,11 +72,12 @@ export async function rutaPublica(request, env, url) {
     }
     if (ruta === '/posiciones/') {
       if (!torneo) return html(vistaPosiciones({ torneos, torneo, enVivo }));
-      const [tabla, anotadoresLista, fair, susp, posFinales] = await Promise.all([
-        posiciones(db, torneo), anotadores(db, [torneo.id], 10), fairPlay(db, torneo.id), suspendidos(db, torneo),
+      // Sin la lista de suspendidos ni tarjetas por equipo: son internas (solo panel y hoja de vocalía).
+      const [tabla, anotadoresLista, fair, posFinales] = await Promise.all([
+        posiciones(db, torneo), anotadores(db, [torneo.id], 10), fairPlay(db, torneo.id),
         todos(db, `${SELECT_LISTA} WHERE p.torneo_id = ? AND p.fase NOT IN ('grupos','amistoso') ORDER BY p.dia, p.fecha, p.llave`, torneo.id),
       ]);
-      return html(vistaPosiciones({ torneos, torneo, tabla, anotadoresLista, fair, susp, enVivo, posFinales }));
+      return html(vistaPosiciones({ torneos, torneo, tabla, anotadoresLista, fair, enVivo, posFinales }));
     }
     const equipos = torneo
       ? await todos(db, `SELECT eq.*, (SELECT COUNT(*) FROM jugadores j WHERE j.equipo_id = eq.id AND j.activo = 1) AS jugadores,

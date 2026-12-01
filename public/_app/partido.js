@@ -17,7 +17,7 @@
   var ultimoGolVisto = null;
   var cajaEst = document.getElementById('estadisticas');
 
-  // Minuto a minuto: Todo (con estadísticas) o Destacado (goles, tarjetas y cambios). Se recuerda en el celular.
+  // Minuto a minuto: Todo (con estadísticas) o Destacado (goles y cambios; las tarjetas no son públicas). Se recuerda en el celular.
   var filtroCaja = document.getElementById('relato-filtro');
   var filtro = 'todo';
   try { if (localStorage.getItem('laliga-relato') === 'destacado') filtro = 'destacado'; } catch (e) { /* nada */ }

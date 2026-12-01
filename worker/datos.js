@@ -180,13 +180,16 @@ export async function alumnosDelEquipo(db, equipoId) {
 
 // Registros que solo ven el árbitro, el vocal y el Comité (no salen en la página pública).
 export const TIPOS_INTERNOS = new Set(['lesion', 'conducta', 'barras', 'nota']);
+// Tarjetas y faltas sancionatorias: solo para árbitro, vocal, Comité y la hoja de vocalía (decisión del colegio).
+// Las faltas personales de básquet sí son públicas.
+export const TARJETAS = new Set(['amarilla', 'roja', 'tecnica', 'descalificante']);
 
 // Versión pública del estado: sin novedades internas ni decisiones del árbitro.
 export function paraPublico(estado) {
   if (!estado) return estado;
   return {
     ...estado,
-    eventos: estado.eventos.filter((ev) => !TIPOS_INTERNOS.has(ev.tipo)).map((ev) => ({ ...ev, decision: undefined, duplicadoDe: undefined, origen: undefined, alumnoId: undefined })),
+    eventos: estado.eventos.filter((ev) => !TIPOS_INTERNOS.has(ev.tipo) && !TARJETAS.has(ev.tipo)).map((ev) => ({ ...ev, decision: undefined, duplicadoDe: undefined, origen: undefined, alumnoId: undefined })),
   };
 }
 

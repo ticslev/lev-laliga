@@ -130,8 +130,6 @@
       { titulo: 'Tiros de esquina', cuenta: function (ev) { return ev.tipo === 'est_esquina' ? 1 : 0; } },
       { titulo: 'Faltas', cuenta: function (ev) { return ev.tipo === 'est_falta' ? 1 : 0; } },
       { titulo: 'Atajadas', cuenta: function (ev) { return ev.tipo === 'est_atajada' ? 1 : 0; } },
-      { titulo: 'Tarjetas amarillas', cuenta: function (ev) { return ev.tipo === 'amarilla' ? 1 : 0; } },
-      { titulo: 'Tarjetas rojas', cuenta: function (ev) { return ev.tipo === 'roja' ? 1 : 0; }, siHay: true },
     ],
     basquet: [
       { titulo: 'Puntos', cuenta: function (ev) { return ev.tipo === 'gol' ? ev.valor || 1 : 0; } },
