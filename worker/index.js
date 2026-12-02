@@ -50,6 +50,40 @@ function mismoOrigen(request, url) {
   return Boolean(referer && referer.startsWith(url.origin + '/'));
 }
 
+// Caché corta en el borde de Cloudflare para lo público: aunque haya cientos de familias mirando,
+// cada página o consulta se arma con D1 como mucho una vez cada pocos segundos (D1 cobra por fila leída).
+// Las páginas públicas no dependen de quién las mira, así que la misma copia sirve para todos.
+function segundosDeCache(ruta) {
+  if (ruta.startsWith('/api/avisos') || ruta.startsWith('/api/arbitro')) return 0;
+  if (ruta === '/api/vivo' || ruta.startsWith('/api/partido/')) return 4;
+  if (ruta === '/api/cinta' || ruta === '/api/mi-curso') return 20;
+  if (ruta === '/api/cursos' || ruta.endsWith('.ics')) return 300;
+  if (ruta.startsWith('/api/')) return 10;
+  if (ruta === '/entrar/') return 0;
+  if (ruta === '/tv/' || ruta === '/vivo/') return 10;
+  return 30;
+}
+
+async function conCache(request, ctx, ruta, producir) {
+  const ttl = request.method === 'GET' && typeof caches !== 'undefined' && request.headers.get('Upgrade') !== 'websocket' ? segundosDeCache(ruta) : 0;
+  if (!ttl) return producir();
+  const clave = new Request(request.url, { method: 'GET' });
+  const guardada = await caches.default.match(clave);
+  if (guardada) {
+    const r = new Response(guardada.body, guardada);
+    r.headers.set('Cache-Control', 'no-store'); // el navegador siempre vuelve a preguntar; responde el borde
+    r.headers.set('X-Cache', 'HIT');
+    return r;
+  }
+  const r = await producir();
+  if (r && r.status === 200 && !r.webSocket && !r.headers.has('Set-Cookie')) {
+    const copia = new Response(r.clone().body, r);
+    copia.headers.set('Cache-Control', `public, max-age=${ttl}`);
+    ctx.waitUntil(caches.default.put(clave, copia));
+  }
+  return r;
+}
+
 async function manejar(request, env, ctx) {
   const url = new URL(request.url);
   const ruta = url.pathname;
@@ -95,7 +129,7 @@ async function manejar(request, env, ctx) {
   }
 
   if (ruta.startsWith('/api/')) {
-    return (await apiPublica(request, env, url, ctx)) || error('No encontrado.', 404);
+    return conCache(request, ctx, ruta, async () => (await apiPublica(request, env, url, ctx)) || error('No encontrado.', 404));
   }
 
   // Panel de encargados y panel del árbitro
@@ -116,7 +150,7 @@ async function manejar(request, env, ctx) {
   }
 
   if (request.method !== 'GET' && request.method !== 'HEAD') return error('Método no permitido.', 405);
-  return (await rutaPublica(request, env, url)) || noEncontrado();
+  return conCache(request, ctx, ruta, async () => (await rutaPublica(request, env, url)) || noEncontrado());
 }
 
 export default {

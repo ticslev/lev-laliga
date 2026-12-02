@@ -262,6 +262,13 @@ async function migrar(db) {
     db.prepare('CREATE INDEX IF NOT EXISTS jugadores_alumno ON jugadores (alumno_id)'),
     db.prepare('CREATE INDEX IF NOT EXISTS sanciones_torneo ON sanciones (torneo_id, estado)'),
     db.prepare('CREATE INDEX IF NOT EXISTS partidos_vocal ON partidos (vocal_email)'),
+    // Para no recorrer tablas enteras en cada visita (D1 cobra por fila leída).
+    db.prepare('CREATE INDEX IF NOT EXISTS partidos_local ON partidos (local_id)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS partidos_visita ON partidos (visita_id)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS eventos_equipo ON eventos (equipo_id, tipo)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS eventos_jugador ON eventos (jugador_id)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS nominas_jugador ON nominas (jugador_id)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS equipos_curso ON equipos (curso_id)'),
   ]);
   // Una sola vez: ajustes del reglamento 2026-2027 en los torneos ya cargados
   // (básquet a 2 tiempos de 10 min, Art. 28; sin suspensión por amarillas acumuladas, Art. 26).
