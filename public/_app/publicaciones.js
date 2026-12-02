@@ -150,6 +150,50 @@
     return c;
   }
 
+  // Post del personal: partidos del día con «Árbitro:» y «Vocal:». 1080 de ancho, alto según los partidos.
+  function dibujarArbitros(R, it) {
+    var FILA = 178, n = it.filas.length, extra = it.pospuestos.length ? 70 + it.pospuestos.length * 44 : 0;
+    var alto = Math.max(1350, 420 + n * FILA + extra + 130);
+    var c = document.createElement('canvas'); c.width = 1080; c.height = alto;
+    var x = c.getContext('2d'), p = it.partidos[0];
+    var g = x.createRadialGradient(540, 360, 0, 540, 360, 1100); g.addColorStop(0, '#3b1d8f'); g.addColorStop(0.7, NOCHE); g.addColorStop(1, NOCHE);
+    x.fillStyle = g; x.fillRect(0, 0, 1080, alto);
+    cabecera(x, R, 'DÍA DE JUEGO ' + p.dia);
+    texto(x, 'ÁRBITROS Y VOCALES', 540, 268, { tam: 92, peso: 800, familia: TIT, color: ORO, alinear: 'center', max: 980 });
+    texto(x, p.fecha ? mayus(p.fechaTexto) + (p.porConfirmar ? ' · POR CONFIRMAR' : '') : 'FECHA POR CONFIRMAR', 540, 336, { tam: 42, peso: 700, familia: TIT, color: p.porConfirmar || !p.fecha ? ORO : '#fff', alinear: 'center', max: 980 });
+    var y = 390;
+    it.filas.forEach(function (f) {
+      x.fillStyle = 'rgba(255,255,255,.12)'; x.fillRect(60, y, 960, 2);
+      texto(x, f.hora || '--:--', 60, y + 66, { tam: 50, peso: 800, familia: TIT, color: ORO });
+      icono(x, R, f.disciplina, f.rama, 60, y + 86, 40);
+      texto(x, f.local + '  vs  ' + f.visita, 210, y + 54, { tam: 34, peso: 800, max: 810 });
+      texto(x, f.competencia + (f.cancha ? ' · ' + f.cancha : ''), 210, y + 94, { tam: 25, peso: 600, color: T2, max: 810 });
+      var cx = 210;
+      [['Árbitro', f.arbitro, false], ['Vocal', f.vocal, f.vocalOpcional]].forEach(function (q) {
+        var falta = !q[1] && !q[2];
+        var valor = q[1] || (q[2] ? 'opcional' : 'sin agendar');
+        x.font = '800 27px ' + CUE; var w1 = x.measureText(q[0] + ': ').width;
+        x.font = '600 27px ' + CUE; var w2 = x.measureText(valor).width;
+        var w = w1 + w2 + 36;
+        if (falta) { x.fillStyle = 'rgba(255,90,90,.18)'; redondo(x, cx - 4, y + 112, w, 46, 23); x.fill(); }
+        texto(x, q[0] + ':', cx + 14, y + 145, { tam: 27, peso: 800, color: falta ? '#ff8a8a' : q[2] && !q[1] ? T3 : ORO });
+        texto(x, valor, cx + 14 + w1, y + 145, { tam: 27, peso: 600, color: falta ? '#ff8a8a' : q[2] && !q[1] ? T3 : '#fff' });
+        cx += w + 18;
+      });
+      y += FILA;
+    });
+    if (it.pospuestos.length) {
+      y += 20;
+      x.fillStyle = 'rgba(245,184,46,.13)'; redondo(x, 60, y, 960, 40 + it.pospuestos.length * 44, 24); x.fill();
+      it.pospuestos.forEach(function (q, i) {
+        texto(x, 'Pospuesto: ' + q.titulo + ' (' + q.motivo + ')', 90, y + 54 + i * 44, { tam: 26, peso: 600, color: '#ffd77a', max: 900 });
+      });
+    }
+    texto(x, 'Árbitros y vocales: estar con anticipación.', 60, alto - 50, { tam: 24, peso: 600, color: T2, max: 700 });
+    texto(x, 'laliga.lev.edu.ec', 1020, alto - 50, { tam: 24, peso: 700, color: T2, alinear: 'right' });
+    return c;
+  }
+
   function dibujarPost(R, it) {
     var c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
     var x = c.getContext('2d'), p = it.partidos[0];
@@ -221,7 +265,7 @@
   }
 
   function lienzo(n) {
-    return recursos.then(function (R) { var it = D.items[n]; return D.formato === 'historia' ? dibujarHistoria(R, it) : it.local ? dibujarPartido(R, it) : dibujarPost(R, it); });
+    return recursos.then(function (R) { var it = D.items[n]; return D.formato === 'historia' ? dibujarHistoria(R, it) : it.arbitros ? dibujarArbitros(R, it) : it.local ? dibujarPartido(R, it) : dibujarPost(R, it); });
   }
   function imagen(n) {
     if (!cache[n]) cache[n] = lienzo(n).then(function (c) { return new Promise(function (ok) { c.toBlob(ok, 'image/png'); }); });
@@ -229,6 +273,7 @@
   }
   function nombreArchivo(n) {
     var it = D.items[n];
+    if (it.arbitros) return 'Arbitros_y_vocales_dia_' + D.dia + (D.fechaDia ? '_' + D.fechaDia : '') + '.png';
     var base = (D.formato === 'historia' ? 'Semana' : 'Dia' + D.dia) + '_' + quien(it).replace(/ vs /g, '_vs_').replace(/ /g, '_');
     return base.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '_') + '.png';
   }
@@ -253,6 +298,20 @@
         '\n\nResultados y partidos en vivo: https://laliga.lev.edu.ec';
     }
     var p = it.partidos[0];
+    if (it.arbitros) {
+      var lineas = it.filas.map(function (f) {
+        var nada = !f.vocal && f.vocalOpcional;
+        return (f.disciplina === 'basquet' ? '🏀 ' : '⚽ ') + (f.hora || '--:--') + ' · ' + f.local + ' vs ' + f.visita + '\n' +
+          '📍 ' + (f.cancha || 'Cancha por confirmar') + ' · ' + f.competencia + '\n' +
+          (f.arbitro ? '🟢' : '🔴') + ' *Árbitro:* ' + (f.arbitro || 'sin agendar') + '\n' +
+          (f.vocal ? '🟢' : nada ? '⚪' : '🔴') + ' *Vocal:* ' + (f.vocal || (nada ? 'opcional' : 'sin agendar'));
+      });
+      return '🏆 *La Liga Lev* · Día de juego ' + p.dia + '\n' +
+        '*Árbitros y vocales* · ' + (p.fecha ? titulo(p.fechaTexto) : 'fecha por confirmar') + (p.porConfirmar ? ' _(por confirmar)_' : '') + '\n\n' +
+        lineas.join('\n\n') +
+        (it.pospuestos.length ? '\n\n⏸️ ' + it.pospuestos.map(function (q) { return '*Pospuesto:* ' + q.titulo + ' (' + q.motivo + ')'; }).join('\n⏸️ ') : '') +
+        '\n\nÁrbitros y vocales: estar con anticipación. Sus partidos están en *Mis partidos*: ' + it.url;
+    }
     if (it.local) {
       var bola = p.disciplina === 'basquet' ? '🏀' : '⚽';
       return '🏆 *La Liga Lev* · Día de juego ' + p.dia + '\n\n' +

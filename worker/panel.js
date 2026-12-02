@@ -9,11 +9,13 @@ import { vistaInicio, vistaTorneos, vistaTorneo, vistaEquipo, vistaPartidos, vis
 import { importarCampeonato, importarAlumnos, aplicarFechas, enlazarCursos } from './importar.js';
 import { datosArbitro, puedeArbitrar } from './arbitro.js';
 import { cargarEjemplo } from './ejemplo.js';
+import { llevaVocal } from './reglamento.js';
 
 const SELECT_PARTIDO = `SELECT p.*, t.nombre AS torneo_nombre, t.disciplina, t.nivel, t.rama, t.puntos_empatar,
-  l.nombre AS local_nombre, v.nombre AS visita_nombre
+  l.nombre AS local_nombre, v.nombre AS visita_nombre, ua.nombre AS arbitro_nombre, uv.nombre AS vocal_nombre
   FROM partidos p JOIN torneos t ON t.id = p.torneo_id
-  LEFT JOIN equipos l ON l.id = p.local_id LEFT JOIN equipos v ON v.id = p.visita_id`;
+  LEFT JOIN equipos l ON l.id = p.local_id LEFT JOIN equipos v ON v.id = p.visita_id
+  LEFT JOIN usuarios ua ON ua.email = p.arbitro_email LEFT JOIN usuarios uv ON uv.email = p.vocal_email`;
 
 // Día de juego que conviene trabajar: el de hoy, el próximo con fecha o el primero con pendientes.
 // Panorama de los días de juego para el panel: el de hoy (si hay), el próximo programado,
@@ -136,12 +138,13 @@ export async function rutaPanel(request, env, url, yo) {
       AND (p.estado != 'finalizado' OR (p.vocal_email = ?1 AND p.hoja_estado = 'abierta')) ORDER BY p.dia IS NULL, p.dia, p.fecha IS NULL, p.fecha, p.hora LIMIT 40`, yo.email);
     if (!yo.editor) return html(vistaInicio({ yo, mios }));
     const hoy = hoyEcuador();
-    const [enJuego, deHoy, sinArbitro, hayTorneos, pendientes] = await Promise.all([
+    const [enJuego, deHoy, sinArbitro, hayTorneos, pendientes, pospuestos] = await Promise.all([
       todos(db, `${SELECT_PARTIDO} WHERE p.estado IN ('en_vivo','entretiempo') ORDER BY p.fecha`),
       todos(db, `${SELECT_PARTIDO} WHERE substr(p.fecha, 1, 10) = ? AND p.estado NOT IN ('en_vivo','entretiempo') ORDER BY p.fecha`, hoy),
-      uno(db, `SELECT COUNT(*) AS n FROM partidos WHERE estado = 'programado' AND arbitro_email IS NULL AND (fecha IS NULL OR fecha >= ?)`, hoy),
+      uno(db, `SELECT COUNT(*) AS n FROM partidos WHERE estado = 'programado' AND arbitro_email IS NULL AND pospuesto IS NULL AND (fecha IS NULL OR fecha >= ?)`, hoy),
       uno(db, 'SELECT COUNT(*) AS n FROM torneos'),
       uno(db, `SELECT COUNT(*) AS n FROM usuarios WHERE estado = 'pendiente'`),
+      uno(db, `SELECT COUNT(*) AS n FROM partidos WHERE estado = 'programado' AND pospuesto IS NOT NULL AND dia IS NULL`),
     ]);
     const pd = await panoramaDias(db);
     const dia = pd.hoy;
@@ -149,7 +152,7 @@ export async function rutaPanel(request, env, url, yo) {
       FROM partidos WHERE dia = ? GROUP BY lugar ORDER BY lugar`, dia.numero) : [];
     const sinResultado = dia ? await todos(db, `${SELECT_PARTIDO} WHERE p.dia = ? AND p.estado = 'programado' AND p.hora IS NOT NULL AND p.hora < ? AND ? >= ?
       ORDER BY p.hora LIMIT 20`, dia.numero, new Date(Date.now() - 5 * 3600 * 1000 - 30 * 60 * 1000).toISOString().slice(11, 16), hoy, dia.fecha || '9999') : [];
-    return html(vistaInicio({ yo, enJuego, hoy: deHoy, mios, sinArbitro: sinArbitro.n, hayTorneos: hayTorneos.n > 0, pendientes: yo.admin ? pendientes.n : 0, dia, canchas, sinResultado, panorama: pd, fechaHoy: hoy, ...avisos(url) }));
+    return html(vistaInicio({ yo, enJuego, hoy: deHoy, mios, sinArbitro: sinArbitro.n, hayTorneos: hayTorneos.n > 0, pendientes: yo.admin ? pendientes.n : 0, pospuestos: pospuestos.n, dia, canchas, sinResultado, panorama: pd, fechaHoy: hoy, ...avisos(url) }));
   }
 
   // Atajos de las pestañas del celular
@@ -288,8 +291,19 @@ export async function rutaPanel(request, env, url, yo) {
     }
     const formulario = await datosPartidoForm(db);
     const torneo = formulario.torneos.find((t) => t.id === entero(url.searchParams.get('t'), 1, 1e9)) || null;
-    const partidos = await todos(db, `${SELECT_PARTIDO} ${torneo ? 'WHERE p.torneo_id = ?' : ''} ORDER BY p.fecha IS NULL, p.fecha, p.id LIMIT 300`, ...(torneo ? [torneo.id] : []));
-    return html(vistaPartidos({ yo, partidos, torneo, ...formulario, ...avisos(url) }));
+    const todosP = await todos(db, `${SELECT_PARTIDO} ${torneo ? 'WHERE p.torneo_id = ?' : ''} ORDER BY p.fecha IS NULL, p.fecha, p.dia IS NULL, p.dia, p.hora, p.id LIMIT 600`, ...(torneo ? [torneo.id] : []));
+    // Filtros por asignación: solo cuentan los partidos que faltan por jugar.
+    const hoyF = hoyEcuador();
+    const pend = (p) => p.estado === 'programado' && (!p.fecha || p.fecha.slice(0, 10) >= hoyF);
+    const FILTROS = {
+      sin_arbitro: (p) => pend(p) && !p.pospuesto && !p.arbitro_email,
+      sin_vocal: (p) => pend(p) && !p.pospuesto && !p.vocal_email && llevaVocal(p),
+      pospuestos: (p) => pend(p) && p.pospuesto && !p.dia,
+    };
+    const filtro = Object.hasOwn(FILTROS, url.searchParams.get('f')) ? url.searchParams.get('f') : '';
+    const conteos = Object.fromEntries(Object.entries(FILTROS).map(([k, fn]) => [k, todosP.filter(fn).length]));
+    const partidos = (filtro ? todosP.filter(FILTROS[filtro]) : todosP).slice(0, 300);
+    return html(vistaPartidos({ yo, partidos, torneo, filtro, conteos, total: todosP.length, ...formulario, ...avisos(url) }));
   }
 
   m = ruta.match(/^\/panel\/partidos\/(\d+)\/$/);
@@ -297,7 +311,10 @@ export async function rutaPanel(request, env, url, yo) {
     const p = await uno(db, `${SELECT_PARTIDO} WHERE p.id = ?`, Number(m[1]));
     if (!p) return null;
     if (post) return accionPartido(db, url, yo, p, accion, f);
-    return html(vistaPartido({ yo, p, ...(await datosPartidoForm(db)), ...avisos(url) }));
+    const dias = await todos(db, `SELECT d.numero, d.fecha, d.confirmada FROM dias_juego d
+      WHERE d.fecha IS NULL OR d.fecha >= ? ORDER BY d.numero LIMIT 60`, hoyEcuador());
+    const canchas = (await todos(db, `SELECT DISTINCT lugar FROM partidos WHERE lugar IS NOT NULL AND lugar != '' ORDER BY lugar`)).map((x) => x.lugar);
+    return html(vistaPartido({ yo, p, dias, canchas, ...(await datosPartidoForm(db)), ...avisos(url) }));
   }
 
   // ----- Usuarios (solo administradores) -----
@@ -533,6 +550,34 @@ async function accionEquipo(db, url, yo, q, t, accion, f) {
 // ---------- Acciones de partido ----------
 
 async function accionPartido(db, url, yo, p, accion, f) {
+  // Posponer (sin fecha) o reprogramar (nuevo día, hora y cancha). Guarda la fecha que tenía antes.
+  if (accion === 'posponer') {
+    if (p.estado !== 'programado') return volver(url, 'Solo se puede posponer un partido que todavía no empieza.', true);
+    const motivo = textoCorto(f.get('motivo_otro') && f.get('motivo') === 'Otro' ? f.get('motivo_otro') : f.get('motivo'), 80);
+    if (!motivo) return volver(url, 'Elige el motivo.', true);
+    const dj = p.dia ? await uno(db, 'SELECT fecha FROM dias_juego WHERE numero = ?', p.dia) : null;
+    // Fecha fija («mar 1 dic»), no relativa: el texto se guarda y se lee días después.
+    const fechaFija = (f) => { const x = new Date(f.slice(0, 10) + 'T12:00:00Z'); return `${['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][x.getUTCDay()]} ${x.getUTCDate()} ${['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][x.getUTCMonth()]}`; };
+    const antes = p.antes || (p.dia ? `Día ${p.dia}${dj?.fecha ? ' · ' + fechaFija(dj.fecha) : ''}${p.hora ? ' · ' + p.hora : ''}` : null);
+    const mantener = f.get('mantener') === '1';
+    const asignacion = mantener ? '' : ', arbitro_email = NULL, vocal_email = NULL';
+    if (f.get('modo') === 'reprogramar') {
+      const dia = entero(f.get('dia'), 1, 999);
+      if (!dia) return volver(url, 'Elige el nuevo día de juego.', true);
+      if (dia === p.dia && !p.pospuesto) return volver(url, 'Elige un día distinto al actual.', true);
+      const hora = /^\d{2}:\d{2}$/.test(f.get('hora') || '') ? f.get('hora') : p.hora;
+      const lugar = textoCorto(f.get('lugar'), 60) || p.lugar;
+      await ejecutar(db, `UPDATE partidos SET dia = ?, hora = ?, lugar = ?, pospuesto = NULL, antes = ?, verificado = 0${asignacion}, actualizado = ? WHERE id = ?`,
+        dia, hora, lugar, antes, ahoraISO(), p.id);
+      await aplicarFechas(db);
+      await anotar(db, yo.email, `Reprogramó el partido #${p.id} al día ${dia} (${motivo})`);
+      return volver(url, `Partido reprogramado al día de juego ${dia}.${mantener ? '' : ' Asigna el árbitro y el vocal.'}`);
+    }
+    await ejecutar(db, `UPDATE partidos SET dia = NULL, fecha = NULL, fecha_confirmada = 0, pospuesto = ?, antes = ?${asignacion}, actualizado = ? WHERE id = ?`,
+      motivo, antes, ahoraISO(), p.id);
+    await anotar(db, yo.email, `Pospuso el partido #${p.id} (${motivo})`);
+    return volver(url, 'Partido pospuesto. Queda en «Pospuestos» hasta que le pongas fecha.');
+  }
   if (accion === 'guardar') {
     const r = await leerFormularioPartido(db, f);
     if (r.error) return volver(url, r.error, true);
@@ -543,6 +588,7 @@ async function accionPartido(db, url, yo, p, accion, f) {
     await ejecutar(db, `UPDATE partidos SET torneo_id = ?, fase = ?, jornada = ?, dia = ?, hora = ?, fecha = ?, lugar = ?, local_id = ?, visita_id = ?, arbitro_email = ?, vocal_email = ?,
       codigo_local = ?, codigo_visita = ?, actualizado = ? WHERE id = ?`,
       d.torneo, d.fase, d.jornada, d.dia, d.hora, d.fecha, d.lugar, d.local, d.visita, d.arbitro, d.vocal, codL, codV, ahoraISO(), p.id);
+    if (d.dia && p.pospuesto) await ejecutar(db, 'UPDATE partidos SET pospuesto = NULL WHERE id = ?', p.id); // ya tiene nueva fecha
     if (d.dia) await aplicarFechas(db);
     await anotar(db, yo.email, `Editó el partido #${p.id}`);
     return volver(url, 'Partido guardado.');

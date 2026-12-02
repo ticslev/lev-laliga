@@ -68,13 +68,37 @@ function chipEstado(p) {
   return `<span class="chip-estado ${clases[p.estado] || ''}">${e(ESTADOS[p.estado] || p.estado)}</span>`;
 }
 
+// Etiquetas de asignación: «Árbitro: Nombre» / «Vocal: Nombre», en rojo si falta y en gris si el vocal es opcional.
+const IC_ARB = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="14" r="5"/><path d="M14 11h7V7H10"/></svg>';
+const IC_VOC = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM9 11h6M9 15h4"/></svg>';
+const corto = (nombre, email) => {
+  if (!nombre) return String(email || '').split('@')[0];
+  const [a, b] = String(nombre).trim().split(/\s+/);
+  return b ? `${a} ${b[0]}.` : a;
+};
+export function pillsAsignacion(p) {
+  const pend = p.estado === 'programado' || p.estado === 'en_vivo' || p.estado === 'entretiempo';
+  const pill = (ic, rol, email, nombre, opcional) => email
+    ? `<span class="pill-asig">${ic}<b>${rol}:</b> ${e(corto(nombre, email))}</span>`
+    : opcional ? `<span class="pill-asig pill-opc">${ic}<b>${rol}:</b> opcional</span>`
+      : `<span class="pill-asig${pend ? ' pill-falta' : ' pill-opc'}">${ic}<b>${rol}:</b> sin agendar</span>`;
+  return `<span class="pills-asig">${pill(IC_ARB, 'Árbitro', p.arbitro_email, p.arbitro_nombre)}${pill(IC_VOC, 'Vocal', p.vocal_email, p.vocal_nombre, !llevaVocal(p))}</span>`;
+}
+
+function chipCambioPanel(p) {
+  if (p.estado !== 'programado') return '';
+  if (p.pospuesto && !p.dia) return `<span class="chip-estado chip-pos">Pospuesto</span>`;
+  if (p.antes) return `<span class="chip-estado chip-reprog">Reprogramado</span>`;
+  return '';
+}
+
 function filaPanelPartido(p, yo) {
   const marcador = p.estado === 'programado' ? 'vs' : p.marcador ? `${p.goles_local} – ${p.goles_visita}` : p.ganador === 'empate' ? 'empate' : p.ganador === 'local' ? '✓ ganó –' : p.ganador === 'visita' ? '– ganó ✓' : `${p.goles_local} – ${p.goles_visita}`;
   return `<div class="pp-fila">
-<span class="pp-fecha">${p.fecha ? e(fechaCorta(p.fecha)) : p.dia ? `Día ${p.dia}${p.hora ? ' · ' + e(p.hora) : ''}` : 'Sin fecha'}</span>
-<span class="pp-partido">${iconoDeporte(p.disciplina, p.rama, 'l')}<b>${e(p.local_nombre || p.etiqueta_local || 'Por definir')} <span class="pp-marcador">${marcador}</span> ${e(p.visita_nombre || p.etiqueta_visita || 'Por definir')}</b><small>${e(p.torneo_nombre)}${p.lugar ? ' · ' + e(p.lugar) : ''}${p.fase !== 'grupos' ? ' · ' + e(FASES[p.fase]) : p.jornada ? ' · J' + p.jornada : ''}${p.arbitro_email ? ' · árbitro ' + e(p.arbitro_email.split('@')[0]) : ' · sin árbitro'}${p.vocal_email ? ' · vocal ' + e(p.vocal_email.split('@')[0]) : llevaVocal(p) ? ' · sin vocal' : ''}</small></span>
-${chipEstado(p)}${p.hoja_estado === 'cerrada' ? '<span class="chip-estado chip-lila">Hoja cerrada</span>' : p.hoja_estado === 'validada' ? '<span class="chip-estado chip-ok">Hoja validada</span>' : ''}
-<span class="pp-acciones">${p.local_id && p.visita_id ? accionesMesa(p, yo) : ''}${yo.editor ? `<a class="boton boton-chico boton-claro" href="/panel/partidos/${p.id}/">Editar</a>` : ''}</span>
+<span class="pp-fecha">${p.pospuesto && !p.dia ? `<s>${e(p.antes || 'Sin fecha')}</s>` : p.fecha ? e(fechaCorta(p.fecha)) : p.dia ? `Día ${p.dia}${p.hora ? ' · ' + e(p.hora) : ''}` : 'Sin fecha'}</span>
+<span class="pp-partido">${iconoDeporte(p.disciplina, p.rama, 'l')}<b>${e(p.local_nombre || p.etiqueta_local || 'Por definir')} <span class="pp-marcador">${marcador}</span> ${e(p.visita_nombre || p.etiqueta_visita || 'Por definir')}</b><small>${e(p.torneo_nombre)}${p.lugar ? ' · ' + e(p.lugar) : ''}${p.fase !== 'grupos' ? ' · ' + e(FASES[p.fase]) : p.jornada ? ' · J' + p.jornada : ''}${p.pospuesto && !p.dia ? ' · ' + e(p.pospuesto) + ' · nueva fecha por definir' : p.antes && p.estado === 'programado' ? ' · antes: ' + e(p.antes) : ''}</small>${pillsAsignacion(p)}</span>
+${chipCambioPanel(p) || chipEstado(p)}${p.hoja_estado === 'cerrada' ? '<span class="chip-estado chip-lila">Hoja cerrada</span>' : p.hoja_estado === 'validada' ? '<span class="chip-estado chip-ok">Hoja validada</span>' : ''}
+<span class="pp-acciones">${p.local_id && p.visita_id && !(p.pospuesto && !p.dia) ? accionesMesa(p, yo) : ''}${yo.editor ? `<a class="boton boton-chico boton-claro" href="/panel/partidos/${p.id}/">Editar</a>` : ''}</span>
 </div>`;
 }
 
@@ -91,7 +115,7 @@ function accionesMesa(p, yo) {
 
 // ---------- Inicio ----------
 
-export function vistaInicio({ yo, enJuego, hoy, mios, sinArbitro, hayTorneos, pendientes, dia, canchas = [], sinResultado = [], panorama = null, fechaHoy = '', aviso, errorTexto }) {
+export function vistaInicio({ yo, enJuego, hoy, mios, sinArbitro, hayTorneos, pendientes, pospuestos = 0, dia, canchas = [], sinResultado = [], panorama = null, fechaHoy = '', aviso, errorTexto }) {
   if (!yo.editor) {
     return panelPagina({ titulo: 'Mis partidos', actual: 'inicio', yo, cuerpo: `
 <a class="boton-grande boton-grande-claro" href="/panel/arbitrar/"><span><b>Partidos de hoy</b><small>Si falta el ${yo.rol === 'vocal' ? 'vocal' : 'árbitro'} asignado, puedes tomar cualquier partido</small></span><span class="flecha-grande">›</span></a>
@@ -118,6 +142,7 @@ ${pd.proximo ? `<a class="boton-grande boton-grande-claro" href="/panel/dias/${p
     ...(yo.comite && pd.porConfirmar.length ? [{ texto: `<b>${pd.porConfirmar.length} ${pd.porConfirmar.length === 1 ? 'día programado espera' : 'días programados esperan'}</b> la confirmación del Comité`, boton: 'Confirmar', href: '/panel/comite/?v=fechas', tono: 'oro' }] : []),
     ...(!yo.comite && pd.porConfirmar.length ? [{ texto: `${pd.porConfirmar.length} ${pd.porConfirmar.length === 1 ? 'día programado está' : 'días programados están'} por confirmar (los aprueba el Comité)`, boton: 'Ver', href: '/panel/dias/', tono: 'oro' }] : []),
     ...(pd.sinProgramar ? [{ texto: `<b>${pd.sinProgramar} ${pd.sinProgramar === 1 ? 'día de juego' : 'días de juego'}</b> sin fecha`, boton: 'Programar semana', href: '/panel/dias/', tono: '' }] : []),
+    ...(pospuestos ? [{ texto: `<b>${pospuestos}</b> ${pospuestos === 1 ? 'partido pospuesto' : 'partidos pospuestos'} sin nueva fecha`, boton: 'Reprogramar', href: '/panel/partidos/?f=pospuestos', tono: 'oro' }] : []),
     ...(sinArbitro ? [{ texto: `<b>${sinArbitro}</b> ${sinArbitro === 1 ? 'partido próximo' : 'partidos próximos'} sin árbitro`, boton: 'Asignar', href: '/panel/asignar/', tono: '' }] : []),
     ...(pendientes ? [{ texto: `<b>${pendientes}</b> ${pendientes === 1 ? 'persona espera' : 'personas esperan'} un rol`, boton: 'Revisar', href: '/panel/usuarios/', tono: '' }] : []),
   ];
@@ -350,9 +375,14 @@ ${campo('Vocal', `<select name="vocal"><option value="">Sin asignar</option>${ar
 </div>`;
 }
 
-export function vistaPartidos({ yo, partidos, torneos, torneo, equiposPorTorneo, arbitros, aviso, errorTexto }) {
+export function vistaPartidos({ yo, partidos, torneos, torneo, filtro = '', conteos = {}, total = 0, equiposPorTorneo, arbitros, aviso, errorTexto }) {
+  const base = torneo ? `/panel/partidos/?t=${torneo.id}` : '/panel/partidos/';
+  const conF = (f) => base + (f ? (torneo ? '&' : '?') + 'f=' + f : '');
+  const filtros = [['', `Todos ${total}`, ''], ['sin_arbitro', `Sin árbitro ${conteos.sin_arbitro || 0}`, 'falta'], ['sin_vocal', `Sin vocal ${conteos.sin_vocal || 0}`, 'falta'], ['pospuestos', `Pospuestos ${conteos.pospuestos || 0}`, 'pos']];
   const cuerpo = `
-<nav class="pastillas-panel" aria-label="Filtrar por torneo"><a href="/panel/partidos/"${!torneo ? ' aria-current="page"' : ''}>Todos</a>${torneos.map((t) => `<a href="/panel/partidos/?t=${t.id}"${torneo?.id === t.id ? ' aria-current="page"' : ''}>${e(t.nombre)}</a>`).join('')}</nav>
+<nav class="filtros-asig" aria-label="Filtrar por asignación">${filtros.map(([f, t, tono]) => `<a class="fa${tono && (f ? conteos[f] : 0) ? ' fa-' + tono : ''}" href="${conF(f)}"${filtro === f ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
+<details class="torneos-filtro"${torneo ? ' open' : ''}><summary>${torneo ? e(torneo.nombre) : 'Todos los torneos'}</summary>
+<nav class="pastillas-panel" aria-label="Filtrar por torneo"><a href="${filtro ? '/panel/partidos/?f=' + filtro : '/panel/partidos/'}"${!torneo ? ' aria-current="page"' : ''}>Todos</a>${torneos.map((t) => `<a href="/panel/partidos/?t=${t.id}${filtro ? '&f=' + filtro : ''}"${torneo?.id === t.id ? ' aria-current="page"' : ''}>${e(t.nombre)}</a>`).join('')}</nav></details>
 <div class="caja">${partidos.length ? partidos.map((p) => filaPanelPartido(p, yo)).join('') : '<p class="vacio-panel">No hay partidos. Genera el fixture desde el torneo o crea uno aquí abajo.</p>'}</div>
 ${torneos.length ? `<h2 class="subtitulo-panel">Nuevo partido</h2>
 <form method="post" class="caja formulario">${formularioPartido({ p: { torneo_id: torneo?.id }, torneos, equiposPorTorneo, arbitros, accion: 'crear' })}
@@ -360,9 +390,26 @@ ${torneos.length ? `<h2 class="subtitulo-panel">Nuevo partido</h2>
   return panelPagina({ titulo: 'Partidos', actual: 'partidos', yo, cuerpo, aviso, errorTexto });
 }
 
-export function vistaPartido({ yo, p, torneos, equiposPorTorneo, arbitros, aviso, errorTexto }) {
+export function vistaPartido({ yo, p, dias = [], canchas = [], torneos, equiposPorTorneo, arbitros, aviso, errorTexto }) {
+  const MOTIVOS = ['Lluvia o cancha insegura', 'Falta de árbitro o vocal', 'Actividad institucional', 'Otro'];
+  const posponer = p.estado === 'programado' ? `<form method="post" class="caja formulario" id="posponer">
+<h2 class="subtitulo-caja">${p.pospuesto && !p.dia ? 'Reprogramar partido pospuesto' : 'Posponer o reprogramar'}</h2>
+${p.pospuesto && !p.dia ? `<p class="nota-panel">Pospuesto por <b>${e(p.pospuesto)}</b>${p.antes ? ` (antes: ${e(p.antes)})` : ''}. Elige el nuevo día para que vuelva al calendario.</p>` : `<p class="nota-panel">El público verá <b>Pospuesto</b> con el motivo, o <b>Reprogramado</b> con la fecha que tenía antes. La tabla no cambia y el post del partido queda para reenviar.</p>`}
+<input type="hidden" name="accion" value="posponer">
+<fieldset class="motivos"><legend>Motivo</legend>${MOTIVOS.map((m, i) => `<label class="opcion-pastilla"><input type="radio" name="motivo" value="${e(m)}"${(p.pospuesto ? p.pospuesto === m || (i === 3 && !MOTIVOS.includes(p.pospuesto)) : i === 0) ? ' checked' : ''}><span>${e(m)}</span></label>`).join('')}</fieldset>
+${campo('Si es «Otro», ¿cuál?', `<input name="motivo_otro" maxlength="80" value="${p.pospuesto && !MOTIVOS.includes(p.pospuesto) ? e(p.pospuesto) : ''}" placeholder="Simulacro de evacuación">`)}
+<div class="modos-pos">${p.pospuesto && !p.dia ? '' : '<label class="modo-pos"><input type="radio" name="modo" value="sin_fecha" checked><span><b>Sin fecha por ahora</b><small>Queda en «Pospuestos»</small></span></label>'}
+<label class="modo-pos"><input type="radio" name="modo" value="reprogramar"${p.pospuesto && !p.dia ? ' checked' : ''}><span><b>Reprogramar ya</b><small>Nuevo día, hora y cancha</small></span></label></div>
+<div class="grilla-campos">
+${campo('Nuevo día de juego', `<select name="dia"><option value="">—</option>${dias.filter((d) => d.numero !== p.dia).map((d) => `<option value="${d.numero}">Día ${d.numero}${d.fecha ? ' · ' + e(fechaCorta(d.fecha, { hora: false })) : ' · sin fecha'}${d.fecha && !d.confirmada ? ' (por confirmar)' : ''}</option>`).join('')}</select>`)}
+${campo('Hora', `<input type="time" name="hora" value="${e(p.hora || '')}">`)}
+${campo('Cancha', `<input name="lugar" list="canchas-pos" maxlength="60" value="${e(p.lugar || '')}"><datalist id="canchas-pos">${canchas.map((c) => `<option value="${e(c)}">`).join('')}</datalist>`)}
+</div>
+<label class="check-linea"><input type="checkbox" name="mantener" value="1" checked><span>Mantener <b>Árbitro:</b> ${p.arbitro_email ? e(corto(p.arbitro_nombre, p.arbitro_email)) : 'sin agendar'} y <b>Vocal:</b> ${p.vocal_email ? e(corto(p.vocal_nombre, p.vocal_email)) : 'sin agendar'}</span></label>
+<button class="boton boton-morado">${p.pospuesto && !p.dia ? 'Reprogramar' : 'Guardar'}</button>
+</form>` : '';
   const cuerpo = `
-<p class="migas"><a href="/panel/partidos/">Partidos</a> › ${e(p.local_nombre || p.etiqueta_local || '?')} vs ${e(p.visita_nombre || p.etiqueta_visita || '?')} · ${chipEstado(p)}${p.dia ? ` · <a href="/panel/dias/${p.dia}/">Día de juego ${p.dia}</a>` : ''}</p>
+<p class="migas"><a href="/panel/partidos/">Partidos</a> › ${e(p.local_nombre || p.etiqueta_local || '?')} vs ${e(p.visita_nombre || p.etiqueta_visita || '?')} · ${chipCambioPanel(p) || chipEstado(p)}${p.dia ? ` · <a href="/panel/dias/${p.dia}/">Día de juego ${p.dia}</a>` : ''}</p>
 ${p.codigo_local || p.codigo_visita ? '<p class="nota-panel">Este cruce se completa solo con la tabla o con el ganador de la semifinal. Si eliges los equipos a mano, se respetan.</p>' : ''}
 <div class="dos-columnas">
 <form method="post" class="caja formulario">
@@ -370,6 +417,7 @@ ${formularioPartido({ p, torneos, equiposPorTorneo, arbitros, accion: 'guardar' 
 <button class="boton boton-morado">Guardar</button>
 </form>
 <section>
+${posponer}
 <div class="caja">
 <h2 class="subtitulo-caja">Durante el partido</h2>
 <p class="nota-panel">El marcador, las tarjetas y el reloj se manejan desde el panel del árbitro.</p>

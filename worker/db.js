@@ -205,6 +205,9 @@ const COLUMNAS = {
   },
   partidos: {
     dia: 'INTEGER',
+    // Partido pospuesto: motivo (mientras no tenga nueva fecha) y la fecha que tenía antes.
+    pospuesto: 'TEXT',
+    antes: 'TEXT',
     hora: 'TEXT',
     llave: 'TEXT',
     codigo_local: 'TEXT',

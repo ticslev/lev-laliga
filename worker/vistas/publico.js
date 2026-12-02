@@ -1,6 +1,6 @@
 // Páginas públicas: portada, fixture, posiciones, equipos, partido, en vivo, modo TV.
 import { e, fechaCorta, hoyEcuador, ahoraEcuador } from '../util.js';
-import { pagina, escudo, filaPartido, tarjetaPartido, centroMarcador, etiquetaEstado, vacio, nombreLocal, nombreVisita, nombreGrande, cuando, soloGanador, chipPorConfirmar, fechaPorConfirmar } from './base.js';
+import { pagina, escudo, filaPartido, tarjetaPartido, centroMarcador, etiquetaEstado, vacio, nombreLocal, nombreVisita, nombreGrande, cuando, soloGanador, chipPorConfirmar, fechaPorConfirmar, chipCambio } from './base.js';
 import { simbolo, iconoDeporte } from './logo.js';
 import { disciplina, DISCIPLINAS, FASES, EN_JUEGO, segundosReloj, porGrupo } from '../datos.js';
 import { textoOrden, CAPITULOS, EN_CANCHA, CATEGORIAS } from '../reglamento.js';
@@ -284,9 +284,10 @@ export function vistaPartido({ estado, p, jugadoresLocal, jugadoresVisita, alumn
 <div class="ph-arriba"><span data-estado>${etiquetaEstado(p)}</span><span>${iconoDeporte(p.disciplina, p.rama, 'm')} ${e(p.competencia || d.nombre)} · ${e(p.nivel || p.torneo_nombre)}${p.lugar ? ' · ' + e(p.lugar) : ''}${p.fase !== 'grupos' ? ' · ' + e(FASES[p.fase]) : p.jornada ? ' · Jornada ' + p.jornada : ''}</span></div>
 <div class="marcador-grande marcador-partido">
 <a class="mg-equipo" href="${p.local_id ? `/equipos/${p.local_id}/` : '#'}">${escudo(p.local_nombre, p.local_sigla, p.local_color, 'xl', p.nivel)}<b>${nombreGrande(nombreLocal(p))}</b></a>
-<div class="mg-centro"><span class="mg-goles" id="marcador">${p.estado === 'programado' ? `<small>${e(cuando(p))}</small>${chipPorConfirmar(p)}` : soloGanador(p) ? `<small>${p.ganador === 'empate' ? 'EMPATE' : 'GANÓ ' + e((p.ganador === 'local' ? nombreLocal(p) : nombreVisita(p)).toUpperCase())}</small>` : `${p.goles_local} <i>–</i> ${p.goles_visita}`}</span><span id="reloj" class="reloj"></span><span id="periodo" class="periodo"></span></div>
+<div class="mg-centro"><span class="mg-goles" id="marcador">${p.estado === 'programado' ? `<small>${e(cuando(p))}</small>${chipPorConfirmar(p, true)}` : soloGanador(p) ? `<small>${p.ganador === 'empate' ? 'EMPATE' : 'GANÓ ' + e((p.ganador === 'local' ? nombreLocal(p) : nombreVisita(p)).toUpperCase())}</small>` : `${p.goles_local} <i>–</i> ${p.goles_visita}`}</span><span id="reloj" class="reloj"></span><span id="periodo" class="periodo"></span></div>
 <a class="mg-equipo" href="${p.visita_id ? `/equipos/${p.visita_id}/` : '#'}">${escudo(p.visita_nombre, p.visita_sigla, p.visita_color, 'xl', p.nivel)}<b>${nombreGrande(nombreVisita(p))}</b></a>
 </div>
+${chipCambio(p) ? `<p class="cambio-partido">${chipCambio(p)}</p>` : ''}
 <p class="conexion" id="conexion" hidden></p>
 <div class="avisos-goles" data-avisos data-local="${p.local_id || ''}" data-visita="${p.visita_id || ''}" hidden>
 <button type="button" class="boton boton-borde boton-aviso" id="boton-avisos"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4"/></svg><span>Avisarme los goles de mi curso</span></button>
@@ -320,7 +321,7 @@ function textoSemanaCal(lunes) {
     : `Semana del ${a.getUTCDate()} de ${MESES_CAL[a.getUTCMonth()]} al ${b.getUTCDate()} de ${MESES_CAL[b.getUTCMonth()]}`;
 }
 
-export function vistaCalendario({ dias, enVivo, competenciasLista, filtro }) {
+export function vistaCalendario({ dias, pospuestos = [], enVivo, competenciasLista, filtro }) {
   const hoy = hoyEcuador();
   const actual = dias.find((d) => d.partidos.some((p) => p.estado !== 'finalizado' && p.estado !== 'suspendido')) || dias[dias.length - 1];
   const filtros = competenciasLista.length > 1 ? `<nav class="selector" aria-label="Competencia"><div class="pastillas">
@@ -330,6 +331,7 @@ ${competenciasLista.map((c) => `<a class="pastilla" href="/calendario/?c=${encod
 <div class="cabeza-pagina"><div><p class="sobretitulo">Todos los partidos por día de juego</p><h1 class="titulo-pagina">CALENDARIO</h1></div>${actual ? `<a class="boton boton-oro" href="#dia-${actual.numero}">Ir al día ${actual.numero}</a>` : ''}</div>
 ${filtros}
 <p class="nota">Las fechas se programan por semana. Mientras el Comité Organizador no las confirma, salen con la etiqueta <span class="chip-confirmar">Por confirmar</span>. Si un día no se juega (lluvia o feriado), sus partidos pasan al siguiente día de clases.</p>
+${pospuestos.length ? `<section class="caja-pospuestos"><h2 class="semana-cal">Pospuestos<span class="chip-pospuesto">Nueva fecha por definir</span></h2><div class="panel-lista">${pospuestos.map((p) => filaPartido(p, { mostrarTorneo: true })).join('')}</div></section>` : ''}
 ${dias.length ? dias.map((d, i) => {
     const terminado = d.partidos.every((p) => p.estado === 'finalizado');
     // Encabezado de semana (lunes a viernes) cuando cambia; los días sin fecha van en "Por programar".

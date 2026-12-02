@@ -153,11 +153,13 @@ export async function rutaPublica(request, env, url) {
 
   if (ruta === '/calendario/') {
     const filtro = url.searchParams.get('c') || null;
-    const [lista, enJuego, comps] = await Promise.all([
+    const [lista, enJuego, comps, pospuestos] = await Promise.all([
       todos(db, `${SELECT_LISTA} WHERE t.visible = 1 AND p.dia IS NOT NULL ${filtro ? 'AND t.competencia = ?' : ''}
         ORDER BY p.dia, p.hora, p.lugar, p.id`, ...(filtro ? [filtro] : [])),
       partidosEnJuego(db),
       todos(db, `SELECT competencia, MIN(disciplina) AS disciplina, MIN(rama) AS rama, MIN(orden) AS o FROM torneos WHERE visible = 1 AND competencia != '' GROUP BY competencia ORDER BY o`),
+      todos(db, `${SELECT_LISTA} WHERE t.visible = 1 AND p.dia IS NULL AND p.pospuesto IS NOT NULL AND p.estado = 'programado' ${filtro ? 'AND t.competencia = ?' : ''}
+        ORDER BY p.actualizado DESC`, ...(filtro ? [filtro] : [])),
     ]);
     const fechas = new Map((await todos(db, 'SELECT numero, fecha, confirmada FROM dias_juego')).map((d) => [d.numero, d]));
     const dias = [];
@@ -165,7 +167,7 @@ export async function rutaPublica(request, env, url) {
       if (!dias.length || dias[dias.length - 1].numero !== p.dia) dias.push({ numero: p.dia, fecha: fechas.get(p.dia)?.fecha || null, confirmada: fechas.get(p.dia)?.confirmada || 0, partidos: [] });
       dias[dias.length - 1].partidos.push(p);
     }
-    return html(vistaCalendario({ dias, enVivo: enJuego.length > 0, competenciasLista: comps, filtro }));
+    return html(vistaCalendario({ dias, pospuestos, enVivo: enJuego.length > 0, competenciasLista: comps, filtro }));
   }
 
   if (ruta === '/tv/') {

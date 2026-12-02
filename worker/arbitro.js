@@ -83,6 +83,9 @@ export async function accionArbitro(request, env, ctx, yo, partidoId) {
   if (p.estado === 'finalizado' && !['reabrir', 'duplicado', 'asignar'].includes(accion)) {
     return error('El partido ya terminó. Un editor puede reabrirlo.', 409);
   }
+  if (p.estado === 'programado' && p.pospuesto && !p.dia && accion !== 'asignar') {
+    return error(`El partido está pospuesto (${p.pospuesto}). Primero el Comité o un editor le pone nueva fecha.`, 409);
+  }
   if (p.estado === 'suspendido' && !['continuar', 'anular', 'asignar'].includes(accion)) {
     return error('El partido está suspendido (Art. 40). El Comité fija cuándo se continúa.', 409);
   }

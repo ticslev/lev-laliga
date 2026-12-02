@@ -7,6 +7,7 @@ import { html, json, error, entero, ahoraISO, hoyEcuador, sumarDias } from './ut
 import { formaEscudo, cintaNivel, COLOR_HEX } from './vistas/logo.js';
 import { qrRuta } from './qr.js';
 import { vistaPublicaciones } from './vistas/publicaciones.js';
+import { llevaVocal } from './reglamento.js';
 
 // La fecha y la confirmación salen del partido y, si faltan, del día de juego (por si el
 // partido todavía no recibió la copia de aplicarFechas).
@@ -90,7 +91,7 @@ export async function rutaPublicaciones(request, env, url, yo) {
     const curso = entero(d.curso, 1, 1e9);
     const clave = /^(dia|semana):[\w-]{1,20}$/.test(d.clave || '') ? d.clave : null;
     // En el post del día se guarda por partido (curso = id del partido, formato «partido»).
-    const formato = d.formato === 'historia' ? 'historia' : d.formato === 'partido' ? 'partido' : 'post';
+    const formato = ['historia', 'partido', 'arbitros'].includes(d.formato) ? d.formato : 'post';
     if (!curso || !clave || typeof d.huella !== 'string') return error('Datos no válidos.');
     await ejecutar(db, `INSERT INTO publicaciones (curso_id, clave, formato, huella, por, fecha) VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT (curso_id, clave, formato) DO UPDATE SET huella = excluded.huella, por = excluded.por, fecha = excluded.fecha`,
@@ -103,7 +104,8 @@ export async function rutaPublicaciones(request, env, url, yo) {
   const hoy = hoyEcuador();
   const pedido = entero(url.searchParams.get('dia'), 1, 999);
   const dia = dias.find((x) => x.numero === pedido) || dias.find((x) => x.fecha && x.fecha >= hoy) || dias.find((x) => !x.fecha) || dias[0];
-  const modo = url.searchParams.get('modo') === 'semana' ? 'semana' : 'dia';
+  const modo = ['semana', 'arbitros'].includes(url.searchParams.get('modo')) ? url.searchParams.get('modo') : 'dia';
+  if (modo === 'arbitros') return html(vistaPublicaciones(await postArbitros(db, { yo, dias, dia, hoy, origen })));
 
   // Partidos que entran: los del día, o los de la semana (lunes a domingo) de ese día.
   let partidos;
@@ -209,6 +211,58 @@ async function postsPorPartido(db, { yo, dias, dia, clave, partidos, hoy, origen
     };
   });
   return { yo, dias, dia, modo: 'dia', clave, formato, rango: null, items, hoy, qrSitio: qrDe(`${origen}/`), semanaTexto: '' };
+}
+
+// Post para el personal: los partidos del día con «Árbitro:» y «Vocal:» (en rojo si falta).
+async function postArbitros(db, { yo, dias, dia, hoy, origen }) {
+  const clave = `dia:${dia.numero}`;
+  const formato = 'arbitros';
+  const [partidos, staff, pospuestos, env] = await Promise.all([
+    todos(db, `${SELECT} WHERE p.dia = ? AND p.estado != 'finalizado' ORDER BY p.hora IS NULL, p.hora, p.lugar, p.id`, dia.numero),
+    todos(db, `SELECT p.id, p.arbitro_email, p.vocal_email, ua.nombre AS arbitro_nombre, uv.nombre AS vocal_nombre
+      FROM partidos p LEFT JOIN usuarios ua ON ua.email = p.arbitro_email LEFT JOIN usuarios uv ON uv.email = p.vocal_email WHERE p.dia = ?`, dia.numero),
+    todos(db, `${SELECT.replace('p.estado,', 'p.estado, p.pospuesto,')} WHERE p.dia IS NULL AND p.pospuesto IS NOT NULL AND p.estado = 'programado' ORDER BY p.actualizado DESC LIMIT 6`),
+    todos(db, 'SELECT curso_id, huella FROM publicaciones WHERE clave = ? AND formato = ?', clave, formato),
+  ]);
+  const ids = [...new Set([...partidos, ...pospuestos].flatMap((p) => [p.l_curso, p.v_curso]).filter(Boolean))];
+  const cursos = new Map((ids.length ? await todos(db, `SELECT id, nivel FROM cursos WHERE id IN (${ids.join(',')})`) : []).map((c) => [c.id, c]));
+  const nombreLado = (p, l) => {
+    const nivel = p[`${l}_exh`] ? null : cursos.get(p[`${l}_curso`])?.nivel;
+    return [conGrado(p[`${l}_nombre`], nivel), p[`${l}_nombre`]].filter(Boolean).join(' ');
+  };
+  const persona = (email, nombre) => (email ? (nombre || String(email).split('@')[0]) : null);
+  const porId = new Map(staff.map((x) => [x.id, x]));
+  const filas = partidos.map((p) => {
+    const st = porId.get(p.id) || {};
+    const x = partidoPara(p, 'l', origen);
+    return {
+      id: p.id, hora: x.hora, cancha: x.cancha, competencia: x.competencia, disciplina: p.disciplina, rama: p.rama,
+      local: nombreLado(p, 'l'), visita: nombreLado(p, 'v'),
+      arbitro: persona(st.arbitro_email, st.arbitro_nombre),
+      vocal: persona(st.vocal_email, st.vocal_nombre),
+      vocalOpcional: !llevaVocal(p),
+    };
+  });
+  const faltanArb = filas.filter((f) => !f.arbitro).length;
+  const faltanVoc = filas.filter((f) => !f.vocal && !f.vocalOpcional).length;
+  const posp = pospuestos.map((p) => ({ titulo: `${nombreLado(p, 'l')} vs ${nombreLado(p, 'v')}`, motivo: p.pospuesto }));
+  const items = [];
+  if (filas.length) {
+    const h = huella(JSON.stringify([dia.fecha, filas.map((f) => [f.id, f.hora, f.cancha, f.arbitro, f.vocal]), posp]));
+    const e0 = env.find((x) => x.curso_id === dia.numero);
+    const pc = partidos.some((p) => p.estado === 'programado' && !p.confirmada);
+    items.push({
+      curso: dia.numero,
+      titulo: `Árbitros y vocales · Día ${dia.numero}`,
+      arbitros: true,
+      filas, pospuestos: posp, faltanArb, faltanVoc,
+      partidos: [{ dia: dia.numero, fecha: dia.fecha, fechaTexto: fechaLarga(dia.fecha), porConfirmar: pc, disciplina: filas[0].disciplina, rama: filas[0].rama }],
+      url: `${origen}/panel/`,
+      huella: h,
+      estado: !e0 ? 'nuevo' : e0.huella === h.slice(0, 20) || e0.huella === h ? 'enviado' : 'cambio',
+    });
+  }
+  return { yo, dias, dia, modo: 'arbitros', clave, formato, rango: null, items, hoy, qrSitio: null, semanaTexto: '', faltanArb, faltanVoc };
 }
 
 export async function registrarEnvio(db, yo, texto) {

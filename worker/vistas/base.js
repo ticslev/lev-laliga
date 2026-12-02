@@ -92,6 +92,7 @@ export function nombreVisita(p) {
 
 // "Hoy · 13:45", o "Día de juego 12 · 13:45" si el día aún no tiene fecha.
 export function cuando(p, { hora = true } = {}) {
+  if (p.pospuesto && !p.dia) return 'Pospuesto';
   if (p.fecha) return fechaCorta(p.fecha, { hora });
   if (p.dia) return `Día de juego ${p.dia}${hora && p.hora ? ' · ' + p.hora : ''}`;
   return 'Fecha por definir';
@@ -102,7 +103,14 @@ export function fechaPorConfirmar(p) {
   return p.estado === 'programado' && p.dia != null && !p.fecha_confirmada;
 }
 export function chipPorConfirmar(p, corto = false) {
-  return fechaPorConfirmar(p) ? `<span class="chip-confirmar">${corto ? 'Por confirmar' : 'Fecha por confirmar'}</span>` : '';
+  return chipCambio(p, corto) + (fechaPorConfirmar(p) ? `<span class="chip-confirmar">${corto ? 'Por confirmar' : 'Fecha por confirmar'}</span>` : '');
+}
+// Pospuesto (sin nueva fecha) o reprogramado (con la fecha que tenía antes). Se quita al jugarse.
+export function chipCambio(p, corto = false) {
+  if (p.estado !== 'programado') return '';
+  if (p.pospuesto && !p.dia) return `<span class="chip-pospuesto">Pospuesto${corto ? '' : ` · ${e(p.pospuesto)} · nueva fecha por definir`}</span>`;
+  if (p.antes) return `<span class="chip-reprog">Reprogramado${corto ? '' : ` · antes: ${e(p.antes)}`}</span>`;
+  return '';
 }
 
 // Resultado anotado solo con el ganador (sin goles).

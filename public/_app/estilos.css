@@ -1026,7 +1026,7 @@ abbr { text-decoration: none; }
 .escudo-svg svg { width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .25)); }
 
 /* Publicaciones por paralelo */
-.pub-modos { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #e9e4f5; padding: 4px; border-radius: 14px; margin-bottom: 12px; }
+.pub-modos { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; background: #e9e4f5; padding: 4px; border-radius: 14px; margin-bottom: 12px; }
 .pub-modos a { display: flex; flex-direction: column; align-items: center; padding: 10px 8px; border-radius: 11px; text-decoration: none; color: var(--gris-claro) !important; text-align: center; }
 .pub-modos a b { font-size: 14px; color: var(--tinta); }
 .pub-modos a small { font-size: 11.5px; }
@@ -1236,3 +1236,49 @@ body.con-cinta .cabecera-fila { padding-bottom: 6px; }
 .tarea-oro { border-left-color: #e0a100; }
 .tarea span { font-size: 14px; line-height: 1.35; }
 .tarea .boton { flex: none; }
+
+/* Partido pospuesto / reprogramado */
+.chip-pospuesto, .chip-reprog { display: inline-flex; align-items: center; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; vertical-align: middle; }
+.chip-pospuesto { background: rgba(245, 184, 46, .18); color: #ffcd5c; border: 1px solid rgba(245, 184, 46, .5); }
+.chip-reprog { background: rgba(90, 160, 255, .16); color: #9cc6ff; border: 1px solid rgba(90, 160, 255, .45); }
+.mg-goles .chip-pospuesto, .mg-goles .chip-reprog { display: table; margin: 6px auto 0; font-size: 11.5px; }
+.caja-pospuestos { margin: 8px 0 18px; }
+.chip-pos { background: #fff2cf; color: #8a5a00; }
+.chip-reprog.chip-estado { background: #e2efff; color: #1d5fb3; border: 0; }
+
+/* Árbitro y vocal en las filas del panel */
+.pills-asig { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.pill-asig { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 500; padding: 3px 9px; border-radius: 999px; background: #efe9ff; color: #5b2fc9; white-space: nowrap; }
+.pill-asig b { font-weight: 700; }
+.pill-falta { background: #fde8e8; color: #c42b2b; font-weight: 700; }
+.pill-opc { background: #eeecf3; color: #6b6680; }
+.filtros-asig { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 12px; padding-bottom: 2px; }
+.filtros-asig .fa { flex: none; font-size: 12.5px; font-weight: 700; padding: 6px 12px; border-radius: 999px; background: #ebe8f3; color: #3b3450; text-decoration: none; }
+.filtros-asig .fa-falta { background: #fde8e8; color: #c42b2b; }
+.filtros-asig .fa-pos { background: #fff2cf; color: #8a5a00; }
+.filtros-asig .fa[aria-current] { background: #1c1530; color: #fff; }
+.motivos { border: 0; padding: 0; margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+.motivos legend { font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+.opcion-pastilla input { position: absolute; opacity: 0; }
+.opcion-pastilla span { display: inline-block; font-size: 13px; font-weight: 700; padding: 7px 12px; border-radius: 999px; background: #f1eef8; cursor: pointer; }
+.opcion-pastilla input:checked + span { background: #7c4dff; color: #fff; }
+.opcion-pastilla input:focus-visible + span { outline: 2px solid #7c4dff; outline-offset: 2px; }
+.modos-pos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 12px; }
+.modo-pos { display: flex; gap: 8px; align-items: flex-start; border: 1px solid #e0dbec; border-radius: 14px; padding: 10px 12px; cursor: pointer; }
+.modo-pos:has(input:checked) { border: 2px solid #7c4dff; background: #f6f2ff; }
+.modo-pos small { display: block; font-size: 11.5px; color: #7a7490; }
+.check-linea { display: flex; gap: 8px; align-items: center; font-size: 13px; margin: 4px 0 12px; }
+.pub-faltan a { font-weight: 800; margin-left: 4px; }
+.torneos-filtro { margin: 0 0 12px; }
+.torneos-filtro > summary { cursor: pointer; font-size: 13px; font-weight: 700; color: #5a5470; padding: 4px 0 8px; }
+.check-linea span { display: inline; }
+.check-linea input, .modo-pos input { accent-color: #7c4dff; width: 18px; height: 18px; flex: none; margin: 2px 0 0; }
+.mg-goles .chip-pospuesto, .mg-goles .chip-reprog { white-space: normal; max-width: 200px; text-align: center; line-height: 1.3; padding: 3px 9px; border-radius: 10px; }
+.cambio-partido { text-align: center; margin: 10px 0 0; }
+.cambio-partido .chip-pospuesto, .cambio-partido .chip-reprog { font-size: 12.5px; padding: 4px 12px; margin: 0; white-space: normal; }
+.pp-partido .pills-asig { grid-column: 2; }
+.pill-asig b, .pp-partido .pill-asig b { display: inline; font-size: inherit; grid-column: auto; }
+.formulario .modo-pos input[type=radio] { appearance: auto; -webkit-appearance: radio; width: 18px; height: 18px; min-height: 0; padding: 0; border: 0; box-shadow: none; flex: none; }
+.formulario .check-linea input[type=checkbox] { appearance: auto; -webkit-appearance: checkbox; width: 18px; height: 18px; min-height: 0; padding: 0; flex: none; }
+.modo-pos span { min-width: 0; }
+.motivos .opcion-pastilla { position: relative; }
