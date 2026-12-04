@@ -25,7 +25,7 @@ async function panoramaDias(db) {
       SUM(CASE WHEN p.estado = 'finalizado' THEN 1 ELSE 0 END) AS hechos,
       SUM(CASE WHEN p.estado IN ('en_vivo','entretiempo') THEN 1 ELSE 0 END) AS vivos,
       SUM(CASE WHEN p.estado = 'programado' THEN 1 ELSE 0 END) AS pendientes
-    FROM dias_juego d JOIN partidos p ON p.dia = d.numero GROUP BY d.numero ORDER BY d.numero`);
+    FROM dias_juego d JOIN partidos p ON p.dia = d.numero GROUP BY d.numero ORDER BY d.fecha IS NULL, d.fecha, d.numero`);
   const hoy = hoyEcuador();
   const conFecha = dias.filter((d) => d.fecha).sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.numero - b.numero));
   return {
@@ -135,7 +135,7 @@ export async function rutaPanel(request, env, url, yo) {
   // ----- Inicio -----
   if (ruta === '/panel/') {
     const mios = await todos(db, `${SELECT_PARTIDO} WHERE (p.arbitro_email = ?1 OR p.vocal_email = ?1)
-      AND (p.estado != 'finalizado' OR (p.vocal_email = ?1 AND p.hoja_estado = 'abierta')) ORDER BY p.dia IS NULL, p.dia, p.fecha IS NULL, p.fecha, p.hora LIMIT 40`, yo.email);
+      AND (p.estado != 'finalizado' OR (p.vocal_email = ?1 AND p.hoja_estado = 'abierta')) ORDER BY p.fecha IS NULL, p.fecha, p.dia IS NULL, p.dia, p.hora LIMIT 40`, yo.email);
     if (!yo.editor) return html(vistaInicio({ yo, mios }));
     const hoy = hoyEcuador();
     const [enJuego, deHoy, sinArbitro, hayTorneos, pendientes, pospuestos] = await Promise.all([
@@ -312,7 +312,7 @@ export async function rutaPanel(request, env, url, yo) {
     if (!p) return null;
     if (post) return accionPartido(db, url, yo, p, accion, f);
     const dias = await todos(db, `SELECT d.numero, d.fecha, d.confirmada FROM dias_juego d
-      WHERE d.fecha IS NULL OR d.fecha >= ? ORDER BY d.numero LIMIT 60`, hoyEcuador());
+      WHERE d.fecha IS NULL OR d.fecha >= ? ORDER BY d.fecha IS NULL, d.fecha, d.numero LIMIT 60`, hoyEcuador());
     const canchas = (await todos(db, `SELECT DISTINCT lugar FROM partidos WHERE lugar IS NOT NULL AND lugar != '' ORDER BY lugar`)).map((x) => x.lugar);
     const ultimo = await uno(db, 'SELECT COALESCE(MAX(numero), 0) AS n FROM dias_juego');
     return html(vistaPartido({ yo, p, dias, ultimoDiaJuego: ultimo.n, canchas, ...(await datosPartidoForm(db)), ...avisos(url) }));

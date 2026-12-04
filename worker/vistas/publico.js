@@ -119,10 +119,12 @@ ${dia ? `<section class="contenedor seccion" id="dia">
 <div class="tira-dias" role="list" aria-label="Días de juego">${dia.tira.map((d) => {
     const etq = d.fecha ? fechaCorta(d.fecha, { hora: false }) : 'Sin fecha';
     const [sem, num] = d.fecha ? [etq.split(' ')[0], d.fecha.slice(8, 10).replace(/^0/, '')] : ['Día', String(d.numero)];
-    const pend = d.pendientes > 0 && !d.confirmada;
-    return `<a role="listitem" class="tira-dia${pend ? ' tira-pend' : ''}" href="/?dia=${d.numero}#dia"${d.numero === dia.numero ? ' aria-current="date"' : ''}${pend ? ` aria-label="Día ${d.numero}, fecha por confirmar"` : ''}><span>${e(['Hoy', 'Mañana', 'Ayer'].includes(etq) ? etq : sem)}</span><b>${e(num)}</b><small>${pend ? '<i class="punto-pend" aria-hidden="true"></i>por confirmar' : `Día ${d.numero}`}</small></a>`;
+    const pend = d.fecha && d.pendientes > 0 && !d.confirmada;
+    const nums = `Día ${d.numeros.join('·')}`;
+    const pie = !d.fecha ? 'sin fecha' : pend ? `<i class="punto-pend" aria-hidden="true"></i>${nums}` : nums;
+    return `<a role="listitem" class="tira-dia${pend ? ' tira-pend' : ''}${!d.fecha ? ' tira-sinfecha' : ''}" href="/?dia=${d.numero}#dia"${d.numero === dia.numero ? ' aria-current="date"' : ''} aria-label="${d.fecha ? e(etq) + ', ' : ''}día de juego ${d.numeros.join(' y ')}${pend ? ', fecha por confirmar' : !d.fecha ? ', sin fecha' : ''}"><span>${e(['Hoy', 'Mañana', 'Ayer'].includes(etq) ? etq : sem)}</span><b>${e(num)}</b><small>${pie}</small></a>`;
   }).join('')}<a class="tira-dia tira-mas" href="/calendario/#dia-${dia.numero}"><span>Ver</span><b>+</b><small>todos</small></a></div>
-<div class="seccion-cabeza"><h2 class="titulo-seccion">${dia.hoy ? 'HOY' : 'DÍA ' + dia.numero} · ${dia.partidos.length} PARTIDOS</h2><span class="nota-dia">${dia.fecha ? e(fechaCorta(dia.fecha, { hora: false })) : 'Día de juego ' + dia.numero}${dia.pendientes > 0 && !dia.confirmada ? ' <span class="chip-confirmar">Fecha por confirmar</span>' : ''}</span></div>
+<div class="seccion-cabeza"><h2 class="titulo-seccion">${dia.hoy ? 'HOY' : dia.fecha ? e(fechaCorta(dia.fecha, { hora: false })).toLocaleUpperCase('es') : 'DÍA ' + dia.numero} · ${dia.partidos.length} ${dia.partidos.length === 1 ? 'PARTIDO' : 'PARTIDOS'}</h2><span class="nota-dia">${dia.fecha ? `${dia.numeros.length > 1 ? 'Días de juego ' + dia.numeros.join(' y ') : 'Día de juego ' + dia.numero}` : 'Día de juego ' + dia.numero}${dia.pendientes > 0 && !dia.confirmada ? ' <span class="chip-confirmar">Fecha por confirmar</span>' : ''}</span></div>
 <div class="panel-lista">${dia.partidos.map((p) => filaPartido(p, { mostrarTorneo: true })).join('')}</div>
 </section>` : `<section class="contenedor seccion">
 <div class="seccion-cabeza"><h2 class="titulo-seccion">PRÓXIMOS PARTIDOS</h2><a href="/fixture/">Todo el fixture →</a></div>
@@ -345,9 +347,10 @@ ${dias.length ? dias.map((d, i) => {
         : '<h2 class="semana-cal">Por programar<span class="chip-confirmar">Fecha por confirmar</span></h2>';
     }
     const pendDia = !d.confirmada && d.partidos.some((p) => p.estado === 'programado');
-    const abierto = actual && d.numero >= actual.numero && d.numero < actual.numero + 3;
+    const ia = actual ? dias.indexOf(actual) : -1;
+    const abierto = ia >= 0 && i >= ia && i < ia + 3;
     return `${cab}<details class="dia-cal${d.fecha === hoy ? ' dia-hoy' : ''}" id="dia-${d.numero}"${abierto ? ' open' : ''}>
-<summary><b>Día ${d.numero}</b><span>${d.fecha ? e(fechaCorta(d.fecha, { hora: false })) : 'Sin fecha'}${pendDia && d.fecha ? ' <span class="chip-confirmar">Por confirmar</span>' : ''}</span><span class="dia-resumen">${d.partidos.length} partidos${terminado ? ' · jugado' : ''}</span></summary>
+<summary><b>${d.numeros && d.numeros.length > 1 ? 'Días ' + d.numeros.join(' y ') : 'Día ' + d.numero}</b><span>${d.fecha ? e(fechaCorta(d.fecha, { hora: false })) : 'Sin fecha'}${pendDia && d.fecha ? ' <span class="chip-confirmar">Por confirmar</span>' : ''}</span><span class="dia-resumen">${d.partidos.length} partidos${terminado ? ' · jugado' : ''}</span></summary>
 <div class="panel-lista">${d.partidos.map((p) => filaPartido(p, { mostrarTorneo: true })).join('')}</div>
 </details>`;
   }).join('') : vacio('Todavía no hay partidos programados.')}

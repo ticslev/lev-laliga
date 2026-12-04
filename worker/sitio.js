@@ -24,18 +24,26 @@ async function diaDeJuego(db, url) {
   const dias = await todos(db, `SELECT d.numero, d.fecha, d.confirmada,
       SUM(CASE WHEN p.estado NOT IN ('finalizado','suspendido') THEN 1 ELSE 0 END) AS pendientes
     FROM dias_juego d JOIN partidos p ON p.dia = d.numero JOIN torneos t ON t.id = p.torneo_id AND t.visible = 1
-    GROUP BY d.numero ORDER BY d.numero`);
+    GROUP BY d.numero ORDER BY d.fecha IS NULL, d.fecha, d.numero`); // por fecha: un día agregado al final puede caer antes que otros sin fecha
   if (!dias.length) return null;
+  // Varios días de juego en la misma fecha (p. ej. uno reprogramado) se muestran juntos: una sola fecha.
+  const grupos = [];
+  for (const d of dias) {
+    const g = d.fecha && grupos.find((x) => x.fecha === d.fecha);
+    if (g) { g.numeros.push(d.numero); g.pendientes += d.pendientes; g.confirmada = g.confirmada && d.confirmada; }
+    else grupos.push({ ...d, numeros: [d.numero] });
+  }
+  dias.length = 0; dias.push(...grupos);
   const hoy = hoyEcuador();
   const pedido = Number(url.searchParams.get('dia'));
-  const elegido = dias.find((d) => d.numero === pedido)
+  const elegido = dias.find((d) => d.numeros.includes(pedido))
     || dias.find((d) => d.fecha === hoy)
     || dias.find((d) => d.fecha && d.fecha > hoy)
     || dias.find((d) => d.pendientes > 0)
     || dias[dias.length - 1];
   const i = dias.indexOf(elegido);
   const tira = dias.slice(Math.max(0, i - 1), Math.max(0, i - 1) + 6);
-  const partidos = await todos(db, `${SELECT_LISTA} WHERE t.visible = 1 AND p.dia = ? ORDER BY p.hora, p.lugar, p.id`, elegido.numero);
+  const partidos = await todos(db, `${SELECT_LISTA} WHERE t.visible = 1 AND p.dia IN (${elegido.numeros.map(() => '?').join(',')}) ORDER BY p.hora, p.lugar, p.id`, ...elegido.numeros);
   return { ...elegido, hoy: elegido.fecha === hoy, tira, partidos };
 }
 
@@ -155,7 +163,7 @@ export async function rutaPublica(request, env, url) {
     const filtro = url.searchParams.get('c') || null;
     const [lista, enJuego, comps, pospuestos] = await Promise.all([
       todos(db, `${SELECT_LISTA} WHERE t.visible = 1 AND p.dia IS NOT NULL ${filtro ? 'AND t.competencia = ?' : ''}
-        ORDER BY p.dia, p.hora, p.lugar, p.id`, ...(filtro ? [filtro] : [])),
+        ORDER BY p.fecha IS NULL, substr(p.fecha, 1, 10), p.dia, p.hora, p.lugar, p.id`, ...(filtro ? [filtro] : [])),
       partidosEnJuego(db),
       todos(db, `SELECT competencia, MIN(disciplina) AS disciplina, MIN(rama) AS rama, MIN(orden) AS o FROM torneos WHERE visible = 1 AND competencia != '' GROUP BY competencia ORDER BY o`),
       todos(db, `${SELECT_LISTA} WHERE t.visible = 1 AND p.dia IS NULL AND p.pospuesto IS NOT NULL AND p.estado = 'programado' ${filtro ? 'AND t.competencia = ?' : ''}
@@ -163,10 +171,16 @@ export async function rutaPublica(request, env, url) {
     ]);
     const fechas = new Map((await todos(db, 'SELECT numero, fecha, confirmada FROM dias_juego')).map((d) => [d.numero, d]));
     const dias = [];
+    // Un grupo por fecha (varios días de juego en la misma fecha van juntos); los días sin fecha, uno por número.
     for (const p of lista) {
-      if (!dias.length || dias[dias.length - 1].numero !== p.dia) dias.push({ numero: p.dia, fecha: fechas.get(p.dia)?.fecha || null, confirmada: fechas.get(p.dia)?.confirmada || 0, partidos: [] });
+      const f = fechas.get(p.dia) || {};
+      const ult = dias[dias.length - 1];
+      if (ult && (ult.numero === p.dia || (f.fecha && ult.fecha === f.fecha))) {
+        if (!ult.numeros.includes(p.dia)) { ult.numeros.push(p.dia); ult.confirmada = ult.confirmada && f.confirmada; }
+      } else dias.push({ numero: p.dia, numeros: [p.dia], fecha: f.fecha || null, confirmada: f.confirmada || 0, partidos: [] });
       dias[dias.length - 1].partidos.push(p);
     }
+    dias.forEach((d) => d.partidos.sort((a, b) => String(a.hora || '').localeCompare(String(b.hora || '')) || String(a.lugar || '').localeCompare(String(b.lugar || ''))));
     return html(vistaCalendario({ dias, pospuestos, enVivo: enJuego.length > 0, competenciasLista: comps, filtro }));
   }
 

@@ -104,7 +104,7 @@ export async function ultimosResultados(db, limite = 6) {
 }
 
 export async function partidosDeEquipo(db, equipoId) {
-  return todos(db, `${SELECT_PARTIDO} WHERE p.local_id = ?1 OR p.visita_id = ?1 ORDER BY p.dia IS NULL, p.dia, p.fecha IS NULL, p.fecha, p.id`, equipoId);
+  return todos(db, `${SELECT_PARTIDO} WHERE p.local_id = ?1 OR p.visita_id = ?1 ORDER BY p.fecha IS NULL, p.fecha, p.dia IS NULL, p.dia, p.id`, equipoId);
 }
 
 export async function partidosDeArbitro(db, email) {
