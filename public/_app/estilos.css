@@ -1282,3 +1282,5 @@ body.con-cinta .cabecera-fila { padding-bottom: 6px; }
 .formulario .check-linea input[type=checkbox] { appearance: auto; -webkit-appearance: checkbox; width: 18px; height: 18px; min-height: 0; padding: 0; flex: none; }
 .modo-pos span { min-width: 0; }
 .motivos .opcion-pastilla { position: relative; }
+.agregar-dias > summary { cursor: pointer; }
+.agregar-dias .check-linea input[type=checkbox] { appearance: auto; -webkit-appearance: checkbox; width: 18px; height: 18px; min-height: 0; padding: 0; flex: none; accent-color: #7c4dff; }

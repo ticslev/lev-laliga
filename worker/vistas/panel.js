@@ -390,7 +390,7 @@ ${torneos.length ? `<h2 class="subtitulo-panel">Nuevo partido</h2>
   return panelPagina({ titulo: 'Partidos', actual: 'partidos', yo, cuerpo, aviso, errorTexto });
 }
 
-export function vistaPartido({ yo, p, dias = [], canchas = [], torneos, equiposPorTorneo, arbitros, aviso, errorTexto }) {
+export function vistaPartido({ yo, p, dias = [], ultimoDiaJuego = 0, canchas = [], torneos, equiposPorTorneo, arbitros, aviso, errorTexto }) {
   const MOTIVOS = ['Lluvia o cancha insegura', 'Falta de árbitro o vocal', 'Actividad institucional', 'Otro'];
   const posponer = p.estado === 'programado' ? `<form method="post" class="caja formulario" id="posponer">
 <h2 class="subtitulo-caja">${p.pospuesto && !p.dia ? 'Reprogramar partido pospuesto' : 'Posponer o reprogramar'}</h2>
@@ -401,7 +401,7 @@ ${campo('Si es «Otro», ¿cuál?', `<input name="motivo_otro" maxlength="80" va
 <div class="modos-pos">${p.pospuesto && !p.dia ? '' : '<label class="modo-pos"><input type="radio" name="modo" value="sin_fecha" checked><span><b>Sin fecha por ahora</b><small>Queda en «Pospuestos»</small></span></label>'}
 <label class="modo-pos"><input type="radio" name="modo" value="reprogramar"${p.pospuesto && !p.dia ? ' checked' : ''}><span><b>Reprogramar ya</b><small>Nuevo día, hora y cancha</small></span></label></div>
 <div class="grilla-campos">
-${campo('Nuevo día de juego', `<select name="dia"><option value="">—</option>${dias.filter((d) => d.numero !== p.dia).map((d) => `<option value="${d.numero}">Día ${d.numero}${d.fecha ? ' · ' + e(fechaCorta(d.fecha, { hora: false })) : ' · sin fecha'}${d.fecha && !d.confirmada ? ' (por confirmar)' : ''}</option>`).join('')}</select>`)}
+${campo('Nuevo día de juego', `<select name="dia"><option value="">—</option>${dias.filter((d) => d.numero !== p.dia).map((d) => `<option value="${d.numero}">Día ${d.numero}${d.fecha ? ' · ' + e(fechaCorta(d.fecha, { hora: false })) : ' · sin fecha'}${d.fecha && !d.confirmada ? ' (por confirmar)' : ''}</option>`).join('')}<option value="nuevo">+ Crear Día ${ultimoDiaJuego + 1} (nuevo)</option></select>`)}
 ${campo('Hora', `<input type="time" name="hora" value="${e(p.hora || '')}">`)}
 ${campo('Cancha', `<input name="lugar" list="canchas-pos" maxlength="60" value="${e(p.lugar || '')}"><datalist id="canchas-pos">${canchas.map((c) => `<option value="${e(c)}">`).join('')}</datalist>`)}
 </div>
@@ -602,16 +602,17 @@ export function vistaDias({ yo, dias, diasSemana, feriados, aviso, errorTexto, s
   const yaEnSemana = [...enSemana.values()].flat();
   const libres = dias.filter((d) => d.pendientes && !d.fecha && !yaEnSemana.includes(d.numero)).map((d) => d.numero);
   const sugerir = !enSemana.size;
+  const siguiente = Math.max(0, ...dias.map((d) => d.numero)) + 1;
   let k = 0;
   // Cada día de clases: uno o más días de juego (si ya hay varios en esa fecha, una lista por cada uno).
   const filasSemana = habiles.map((x) => {
     const actuales = enSemana.get(x.fecha) || (sugerir && libres[k] ? [libres[k++]] : [null]);
     const dd = new Date(x.fecha + 'T12:00:00Z');
     return actuales.map((actual, j) => {
-      const opciones = dias.filter((d) => d.pendientes || d.numero === actual)
-        .map((d) => `<option value="${d.numero}"${d.numero === actual ? ' selected' : ''}>Día ${d.numero} · ${d.pendientes} por jugar${d.fecha && d.fecha !== x.fecha ? ` (ahora: ${fechaCorta(d.fecha)})` : ''}</option>`).join('');
+      const opciones = dias.filter((d) => d.pendientes || !d.total || d.numero === actual)
+        .map((d) => `<option value="${d.numero}"${d.numero === actual ? ' selected' : ''}>Día ${d.numero} · ${d.total ? `${d.pendientes} por jugar` : 'sin partidos'}${d.fecha && d.fecha !== x.fecha ? ` (ahora: ${fechaCorta(d.fecha)})` : ''}</option>`).join('');
       return `<label class="sem-fila"><span class="sem-dia">${j ? '' : `<b>${DIAS_SEMANA[dd.getUTCDay()]}</b> ${dd.getUTCDate()} ${MESES[dd.getUTCMonth()].slice(0, 3)}`}</span>
-<select name="d${x.i}"><option value="">Sin día de juego</option>${opciones}</select></label>`;
+<select name="d${x.i}"><option value="">Sin día de juego</option>${opciones}<option value="nuevo">+ Nuevo día de juego (desde el ${siguiente})</option></select></label>`;
     }).join('');
   }).join('');
 
@@ -624,6 +625,7 @@ export function vistaDias({ yo, dias, diasSemana, feriados, aviso, errorTexto, s
 <span>${d.jugados}/${d.total} jugados</span>
 <span class="dia-acciones"><a class="boton boton-chico boton-claro" href="/panel/dias/${d.numero}/">Resultados</a>
 ${yo.comite && d.fecha && !d.confirmada && d.pendientes ? `<form method="post"><input type="hidden" name="accion" value="confirmar_dia"><input type="hidden" name="dia" value="${d.numero}"><button class="boton boton-chico boton-claro">Confirmar</button></form>` : ''}
+${!d.total ? `<form method="post" data-confirmar="¿Eliminar el día ${d.numero}? No tiene partidos."><input type="hidden" name="accion" value="eliminar"><input type="hidden" name="dia" value="${d.numero}"><button class="boton boton-chico boton-claro">Eliminar</button></form>` : ''}
 ${d.fecha && d.pendientes ? `<form method="post" data-confirmar="¿Posponer el día ${d.numero}? Este día y los siguientes se corren al próximo día de clases y quedan por confirmar."><input type="hidden" name="accion" value="posponer"><input type="hidden" name="dia" value="${d.numero}"><button class="boton boton-chico boton-claro">Posponer</button></form>` : ''}</span>
 </div>`;
 
@@ -631,6 +633,13 @@ ${d.fecha && d.pendientes ? `<form method="post" data-confirmar="¿Posponer el d
 <p class="nota-panel">La planificación usa “Días de juego” (1, 2, 3…). Se programan <b>por semana</b>: el editor elige qué día de juego va cada día y queda <b>por confirmar</b>; el sitio lo muestra con la etiqueta “Fecha por confirmar” hasta que el Comité Organizador confirma la semana. Si una fecha cambia (Posponer, otra fecha), vuelve a quedar por confirmar.</p>
 ${porConfirmar ? `<p class="aviso">${porConfirmar} ${porConfirmar === 1 ? 'día con partidos está' : 'días con partidos están'} por confirmar.${yo.comite ? ' Confírmalos con “Confirmar semana”.' : ' Los confirma el Comité Organizador.'}</p>` : ''}
 ${sinFecha ? `<p class="nota-panel">${sinFecha} ${sinFecha === 1 ? 'día no tiene' : 'días no tienen'} fecha todavía: en el sitio salen como “Día de juego N · Fecha por confirmar”.</p>` : ''}
+<details class="caja agregar-dias"><summary><b>+ Agregar días de juego</b> <span class="nota-panel">el siguiente es el Día ${siguiente}</span></summary>
+<form method="post" class="formulario">
+<input type="hidden" name="accion" value="agregar">
+<div class="grilla-campos">${campo('¿Cuántos días?', '<input type="number" name="cantidad" value="1" min="1" max="30" required>')}</div>
+<label class="check-linea"><input type="checkbox" name="con_fecha" value="1"><span>Ponerles fecha: los siguientes días de clases (${diasSemana.filter((n) => n >= 1 && n <= 6).map((n) => DIAS_SEMANA[n].slice(0, 3).toLowerCase()).join(', ') || 'sin días marcados'}, sin feriados). Quedan por confirmar.</span></label>
+<button class="boton boton-morado">Agregar</button>
+</form></details>
 <form method="post" class="caja formulario sem-form">
 <input type="hidden" name="accion" value="programar_semana"><input type="hidden" name="lunes" value="${sel}">
 <h2 class="subtitulo-caja">Programar semana</h2>

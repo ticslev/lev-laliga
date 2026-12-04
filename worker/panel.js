@@ -314,7 +314,8 @@ export async function rutaPanel(request, env, url, yo) {
     const dias = await todos(db, `SELECT d.numero, d.fecha, d.confirmada FROM dias_juego d
       WHERE d.fecha IS NULL OR d.fecha >= ? ORDER BY d.numero LIMIT 60`, hoyEcuador());
     const canchas = (await todos(db, `SELECT DISTINCT lugar FROM partidos WHERE lugar IS NOT NULL AND lugar != '' ORDER BY lugar`)).map((x) => x.lugar);
-    return html(vistaPartido({ yo, p, dias, canchas, ...(await datosPartidoForm(db)), ...avisos(url) }));
+    const ultimo = await uno(db, 'SELECT COALESCE(MAX(numero), 0) AS n FROM dias_juego');
+    return html(vistaPartido({ yo, p, dias, ultimoDiaJuego: ultimo.n, canchas, ...(await datosPartidoForm(db)), ...avisos(url) }));
   }
 
   // ----- Usuarios (solo administradores) -----
@@ -562,7 +563,7 @@ async function accionPartido(db, url, yo, p, accion, f) {
     const mantener = f.get('mantener') === '1';
     const asignacion = mantener ? '' : ', arbitro_email = NULL, vocal_email = NULL';
     if (f.get('modo') === 'reprogramar') {
-      const dia = entero(f.get('dia'), 1, 999);
+      const dia = f.get('dia') === 'nuevo' ? await nuevoDia(db) : entero(f.get('dia'), 1, 999);
       if (!dia) return volver(url, 'Elige el nuevo día de juego.', true);
       if (dia === p.dia && !p.pospuesto) return volver(url, 'Elige un día distinto al actual.', true);
       const hora = /^\d{2}:\d{2}$/.test(f.get('hora') || '') ? f.get('hora') : p.hora;
@@ -713,8 +714,42 @@ async function desconfirmar(db, desde, hasta = desde) {
     WHERE numero BETWEEN ? AND ? AND numero NOT IN (SELECT dia FROM partidos WHERE estado = 'finalizado' AND dia IS NOT NULL)`, desde, hasta);
 }
 
+// Crea el siguiente día de juego (último + 1) y devuelve su número.
+async function nuevoDia(db) {
+  const m = await uno(db, 'SELECT COALESCE(MAX(numero), 0) AS n FROM dias_juego');
+  const n = m.n + 1;
+  await ejecutar(db, 'INSERT INTO dias_juego (numero) VALUES (?) ON CONFLICT (numero) DO NOTHING', n);
+  return n;
+}
+
 async function accionDias(db, url, yo, accion, f) {
   try {
+    // ----- Agregar días de juego al final (con o sin fecha) -----
+    if (accion === 'agregar') {
+      const cantidad = entero(f.get('cantidad'), 1, 30, 1);
+      const m = await uno(db, 'SELECT COALESCE(MAX(numero), 0) AS n, MAX(fecha) AS fecha FROM dias_juego');
+      let fecha = null;
+      let semana; let feriados;
+      if (f.get('con_fecha') === '1') {
+        semana = new Set((await ajuste(db, 'dias_semana', '1,2,3,4,5')).split(',').map(Number));
+        feriados = new Set((await ajuste(db, 'feriados', '')).split(/\s+/).filter(Boolean));
+        if (!semana.size) return volver(url, 'Primero elige los días en que se juega (abajo, en «Poner fechas automáticamente»).', true);
+        const hoy = hoyEcuador();
+        fecha = m.fecha && m.fecha >= hoy ? m.fecha : sumarDias(hoy, -1); // desde el último día con fecha, o desde hoy
+      }
+      const sentencias = [];
+      const creados = [];
+      for (let i = 1; i <= cantidad; i++) {
+        const n = m.n + i;
+        if (fecha !== null) fecha = diaDeClases(fecha, semana, feriados, false);
+        sentencias.push(db.prepare('INSERT INTO dias_juego (numero, fecha, confirmada) VALUES (?, ?, 0) ON CONFLICT (numero) DO NOTHING').bind(n, fecha));
+        creados.push(fecha ? `${n} (${fecha})` : String(n));
+      }
+      await enTandas(db, sentencias);
+      await anotar(db, yo.email, `Agregó ${cantidad === 1 ? 'el día de juego' : 'los días de juego'} ${creados.join(', ')}`);
+      const rango = cantidad === 1 ? `Día ${m.n + 1}` : `Días ${m.n + 1} a ${m.n + cantidad}`;
+      return volver(url, `${rango} ${cantidad === 1 ? 'agregado' : 'agregados'}${fecha ? ' con fecha (por confirmar)' : ''}. Ponles partidos desde cada partido o al reprogramar.`);
+    }
     // ----- Programar una semana: qué día de juego va cada día (queda por confirmar) -----
     if (accion === 'programar_semana') {
       const lunes = fechaValida(f.get('lunes'));
@@ -724,7 +759,7 @@ async function accionDias(db, url, yo, accion, f) {
       const elegidos = new Map();
       for (let i = 0; i < 6; i++) {
         for (const v of f.getAll('d' + i)) {
-          const n = entero(v, 1, 999);
+          const n = v === 'nuevo' ? await nuevoDia(db) : entero(v, 1, 999);
           if (!n) continue;
           if (elegidos.has(n)) return volver(url, `El día de juego ${n} está dos veces en la semana.`, true);
           elegidos.set(n, sumarDias(lunes, i));
@@ -791,6 +826,13 @@ async function accionDias(db, url, yo, accion, f) {
       await aplicarFechas(db);
       await anotar(db, yo.email, `Puso el día de juego ${numero} el ${fecha || '(sin fecha)'}`);
       return volver(url, `Día ${numero} guardado.`);
+    }
+    if (accion === 'eliminar') {
+      const usados = await uno(db, 'SELECT COUNT(*) AS n FROM partidos WHERE dia = ?', numero);
+      if (usados.n) return volver(url, `El día ${numero} tiene partidos: muévelos antes de eliminarlo.`, true);
+      await ejecutar(db, 'DELETE FROM dias_juego WHERE numero = ?', numero);
+      await anotar(db, yo.email, `Eliminó el día de juego ${numero} (sin partidos)`);
+      return volver(url, `Día ${numero} eliminado.`);
     }
     if (accion === 'posponer') {
       if (!dia.fecha) return volver(url, 'Ese día no tiene fecha.', true);
