@@ -1287,3 +1287,11 @@ body.con-cinta .cabecera-fila { padding-bottom: 6px; }
 .tira-dia.tira-grupo { min-width: 84px; }
 .tira-dia.tira-grupo b { font-size: 20px; white-space: nowrap; }
 .tira-dia.tira-sinfecha small { color: #a99ed6; }
+/* Tira de fechas: día de la semana, número y mes con año */
+.tira-dia { width: 76px; min-height: 78px; }
+.tira-dia span { letter-spacing: .04em; }
+.tira-dia small { font-weight: 700; letter-spacing: .03em; white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; }
+.tira-dia.tira-pend small { color: var(--texto-3); }
+.tira-dia[aria-current].tira-pend small { color: #3b2a00; }
+.tira-dia[aria-current] .punto-pend { background: #3b2a00; }
+@media (max-width: 600px) { #dia .titulo-seccion { font-size: 26px; line-height: 1.05; } }

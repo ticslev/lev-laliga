@@ -2,6 +2,16 @@
 import { e, fechaCorta, hoyEcuador, ahoraEcuador } from '../util.js';
 import { pagina, escudo, filaPartido, tarjetaPartido, centroMarcador, etiquetaEstado, vacio, nombreLocal, nombreVisita, nombreGrande, cuando, soloGanador, chipPorConfirmar, fechaPorConfirmar, chipCambio } from './base.js';
 import { simbolo, iconoDeporte } from './logo.js';
+
+const SEM_CORTO = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
+const MES_CORTO = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+const SEM_LARGO = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MES_LARGO = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+// «jueves 4 de diciembre de 2026»
+function fechaCompleta(fecha) {
+  const f = new Date(String(fecha).slice(0, 10) + 'T12:00:00Z');
+  return `${SEM_LARGO[f.getUTCDay()]} ${f.getUTCDate()} de ${MES_LARGO[f.getUTCMonth()]} de ${f.getUTCFullYear()}`;
+}
 import { disciplina, DISCIPLINAS, FASES, EN_JUEGO, segundosReloj, porGrupo } from '../datos.js';
 import { textoOrden, CAPITULOS, EN_CANCHA, CATEGORIAS } from '../reglamento.js';
 
@@ -116,15 +126,16 @@ ${marcadorGrande(principal)}` : `<div class="tv-vacio"><b>Muy pronto</b><p>Cuand
 <section class="contenedor seccion-mi-curso" id="mi-curso" data-tiene-cursos="${torneos.length ? 1 : 0}" hidden></section>
 
 ${dia ? `<section class="contenedor seccion" id="dia">
-<div class="tira-dias" role="list" aria-label="Días de juego">${dia.tira.map((d) => {
-    const etq = d.fecha ? fechaCorta(d.fecha, { hora: false }) : 'Sin fecha';
-    const [sem, num] = d.fecha ? [etq.split(' ')[0], d.fecha.slice(8, 10).replace(/^0/, '')] : ['Día', String(d.numero)];
+<div class="tira-dias" role="list" aria-label="Fechas de juego">${dia.tira.map((d) => {
     const pend = d.fecha && d.pendientes > 0 && !d.confirmada;
-    const nums = `Día ${d.numeros.join('·')}`;
-    const pie = !d.fecha ? 'sin fecha' : pend ? `<i class="punto-pend" aria-hidden="true"></i>${nums}` : nums;
-    return `<a role="listitem" class="tira-dia${pend ? ' tira-pend' : ''}${!d.fecha ? ' tira-sinfecha' : ''}" href="/?dia=${d.numero}#dia"${d.numero === dia.numero ? ' aria-current="date"' : ''} aria-label="${d.fecha ? e(etq) + ', ' : ''}día de juego ${d.numeros.join(' y ')}${pend ? ', fecha por confirmar' : !d.fecha ? ', sin fecha' : ''}"><span>${e(['Hoy', 'Mañana', 'Ayer'].includes(etq) ? etq : sem)}</span><b>${e(num)}</b><small>${pie}</small></a>`;
-  }).join('')}${dia.sinFecha && dia.fecha ? `<a class="tira-dia tira-sinfecha tira-grupo" href="/calendario/#por-programar" aria-label="${dia.sinFecha} días de juego sin fecha"><span>Sin fecha</span><b>${dia.sinFecha} ${dia.sinFecha === 1 ? 'día' : 'días'}</b><small>por programar</small></a>` : ''}<a class="tira-dia tira-mas" href="/calendario/#dia-${dia.numero}"><span>Ver</span><b>+</b><small>todos</small></a></div>
-<div class="seccion-cabeza"><h2 class="titulo-seccion">${dia.hoy ? 'HOY' : dia.fecha ? e(fechaCorta(dia.fecha, { hora: false })).toLocaleUpperCase('es') : 'DÍA ' + dia.numero} · ${dia.partidos.length} ${dia.partidos.length === 1 ? 'PARTIDO' : 'PARTIDOS'}</h2><span class="nota-dia">${dia.fecha ? `${dia.numeros.length > 1 ? 'Días de juego ' + dia.numeros.join(' y ') : 'Día de juego ' + dia.numero}` : 'Día de juego ' + dia.numero}${dia.pendientes > 0 && !dia.confirmada ? ' <span class="chip-confirmar">Fecha por confirmar</span>' : ''}</span></div>
+    const actual = d.numero === dia.numero ? ' aria-current="date"' : '';
+    if (!d.fecha) return `<a role="listitem" class="tira-dia tira-sinfecha" href="/?dia=${d.numero}#dia"${actual} aria-label="Día de juego ${d.numero}, sin fecha"><span>DÍA</span><b>${d.numero}</b><small>sin fecha</small></a>`;
+    const f = new Date(d.fecha + 'T12:00:00Z');
+    const rel = fechaCorta(d.fecha, { hora: false });
+    const arriba = ['Hoy', 'Mañana', 'Ayer'].includes(rel) ? rel.toUpperCase() : SEM_CORTO[f.getUTCDay()];
+    return `<a role="listitem" class="tira-dia${pend ? ' tira-pend' : ''}" href="/?dia=${d.numero}#dia"${actual} aria-label="${e(fechaCompleta(d.fecha))}${pend ? ', por confirmar' : ''}"><span>${arriba}</span><b>${f.getUTCDate()}</b><small>${pend ? '<i class="punto-pend" aria-hidden="true"></i>' : ''}${MES_CORTO[f.getUTCMonth()]} ${f.getUTCFullYear()}</small></a>`;
+  }).join('')}<a class="tira-dia tira-mas" href="/calendario/#dia-${dia.numero}"><span>VER</span><b>+</b><small>todos</small></a></div>
+<div class="seccion-cabeza"><h2 class="titulo-seccion">${dia.fecha ? `${dia.hoy ? 'HOY · ' : ''}${e(fechaCompleta(dia.fecha).toLocaleUpperCase('es'))}` : 'DÍA DE JUEGO ' + dia.numero} · ${dia.partidos.length} ${dia.partidos.length === 1 ? 'PARTIDO' : 'PARTIDOS'}</h2><span class="nota-dia">${dia.numeros.length > 1 ? 'Días de juego ' + dia.numeros.join(' y ') : 'Día de juego ' + dia.numero}${!dia.fecha ? ' · sin fecha' : dia.pendientes > 0 && !dia.confirmada ? ' <span class="chip-confirmar">Fecha por confirmar</span>' : ''}</span></div>
 <div class="panel-lista">${dia.partidos.map((p) => filaPartido(p, { mostrarTorneo: true })).join('')}</div>
 </section>` : `<section class="contenedor seccion">
 <div class="seccion-cabeza"><h2 class="titulo-seccion">PRÓXIMOS PARTIDOS</h2><a href="/fixture/">Todo el fixture →</a></div>
