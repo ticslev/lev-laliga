@@ -1284,3 +1284,6 @@ body.con-cinta .cabecera-fila { padding-bottom: 6px; }
 .motivos .opcion-pastilla { position: relative; }
 .agregar-dias > summary { cursor: pointer; }
 .agregar-dias .check-linea input[type=checkbox] { appearance: auto; -webkit-appearance: checkbox; width: 18px; height: 18px; min-height: 0; padding: 0; flex: none; accent-color: #7c4dff; }
+.tira-dia.tira-grupo { min-width: 84px; }
+.tira-dia.tira-grupo b { font-size: 20px; white-space: nowrap; }
+.tira-dia.tira-sinfecha small { color: #a99ed6; }

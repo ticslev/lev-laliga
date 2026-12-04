@@ -41,10 +41,20 @@ async function diaDeJuego(db, url) {
     || dias.find((d) => d.fecha && d.fecha > hoy)
     || dias.find((d) => d.pendientes > 0)
     || dias[dias.length - 1];
-  const i = dias.indexOf(elegido);
-  const tira = dias.slice(Math.max(0, i - 1), Math.max(0, i - 1) + 6);
+  // La tira solo lleva fechas; los días sin fecha van juntos en un recuadro «Sin fecha · N días».
+  const conFecha = dias.filter((d) => d.fecha);
+  const sinFecha = dias.filter((d) => !d.fecha);
+  let tira;
+  if (elegido.fecha) {
+    const i = conFecha.indexOf(elegido);
+    tira = conFecha.slice(Math.max(0, i - 1), Math.max(0, i - 1) + 6);
+  } else {
+    const j = conFecha.findIndex((d) => d.fecha >= hoy);
+    const desde = j < 0 ? Math.max(0, conFecha.length - 5) : Math.max(0, j - 1);
+    tira = [...conFecha.slice(desde, desde + 5), elegido]; // el día pedido sin fecha, al final
+  }
   const partidos = await todos(db, `${SELECT_LISTA} WHERE t.visible = 1 AND p.dia IN (${elegido.numeros.map(() => '?').join(',')}) ORDER BY p.hora, p.lugar, p.id`, ...elegido.numeros);
-  return { ...elegido, hoy: elegido.fecha === hoy, tira, partidos };
+  return { ...elegido, hoy: elegido.fecha === hoy, tira, sinFecha: sinFecha.length, partidos };
 }
 
 function elegirTorneo(torneos, url) {
