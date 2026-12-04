@@ -105,11 +105,11 @@ export function fechaPorConfirmar(p) {
 export function chipPorConfirmar(p, corto = false) {
   return chipCambio(p, corto) + (fechaPorConfirmar(p) ? `<span class="chip-confirmar">${corto ? 'Por confirmar' : 'Fecha por confirmar'}</span>` : '');
 }
-// Pospuesto (sin nueva fecha) o reprogramado (con la fecha que tenía antes). Se quita al jugarse.
+// Pospuesto (sin nueva fecha). Se quita cuando el partido recibe fecha.
 export function chipCambio(p, corto = false) {
   if (p.estado !== 'programado') return '';
   if (p.pospuesto && !p.dia) return `<span class="chip-pospuesto">Pospuesto${corto ? '' : ` · ${e(p.pospuesto)} · nueva fecha por definir`}</span>`;
-  if (p.antes) return `<span class="chip-reprog">Reprogramado${corto ? '' : ` · antes: ${e(p.antes)}`}</span>`;
+  // «Reprogramado» no se muestra al público (confundía): solo queda en el panel.
   return '';
 }
 
