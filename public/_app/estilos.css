@@ -1326,3 +1326,8 @@ body.con-cinta .cabecera-fila { padding-bottom: 6px; }
 .arb-faltan[hidden] { display: none; }
 .arb-eventos li .r-elegir { margin-left: auto; flex: none; align-self: center; font-size: 12.5px; font-weight: 800; padding: 6px 10px; border-radius: 10px; border: 1.5px solid #f5b82e; background: #fff6dc; color: #6b4600; }
 .arb-eventos li .r-elegir.r-cambiar { border-color: #d9d4e8; background: #fff; color: #5a5470; font-weight: 700; }
+.ho-correcciones { margin-top: 6px; }
+.ho-correcciones th { background: #fff3cf; }
+.ho-correcciones td:first-child { white-space: nowrap; width: 1%; }
+.ho-correcciones td:nth-child(2) { white-space: nowrap; width: 1%; }
+.ho-nota { font-style: italic; color: #5a5470; }

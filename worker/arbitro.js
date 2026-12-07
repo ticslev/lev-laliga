@@ -279,7 +279,10 @@ export async function accionArbitro(request, env, ctx, yo, partidoId) {
       await ejecutar(db, 'UPDATE eventos SET jugador_id = ? WHERE id = ?', jugadorId, ev.id);
       if (jugadorId) aviso = await avisoDeJugador(db, partidoId, ev.tipo, jugadorId);
       if (p.estado === 'finalizado') await generarSanciones(db, partidoId);
-      await cambios(`asignó jugador a un registro (${ev.tipo})`);
+      const nj = jugadorId ? await uno(db, 'SELECT nombre FROM jugadores WHERE id = ?', jugadorId) : null;
+      const ne = await uno(db, 'SELECT nombre FROM equipos WHERE id = ?', ev.equipo_id);
+      const TIPO = { gol: ev.detalle === 'autogol' ? 'autogol' : 'gol', amarilla: 'amarilla', roja: 'roja', falta: 'falta', tecnica: 'técnica', descalificante: 'descalificante' };
+      await cambios(`${nj ? 'puso' : 'quitó'} el jugador del ${TIPO[ev.tipo] || ev.tipo} de ${ne?.nombre || 'un equipo'}${ev.minuto != null ? ` (min ${ev.minuto})` : ''}${nj ? ': ' + nj.nombre : ''}`);
       break;
     }
     case 'duplicado': {

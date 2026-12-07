@@ -157,7 +157,7 @@ export function textoNovedad(ev) {
 
 // ---------- Hoja oficial para imprimir (Anexo 1) ----------
 
-export function vistaHoja({ p, torneo, d, marcador, novedades, nominas, firmas, arbitro, vocal, barras, estadisticas = [], roles = FIRMAS }) {
+export function vistaHoja({ p, torneo, d, marcador, novedades, nominas, firmas, arbitro, vocal, barras, estadisticas = [], roles = FIRMAS, correcciones = [] }) {
   const filas = (lista) => Array.from({ length: MAX_NOMINA }, (_, i) => {
     const j = lista[i];
     return `<tr><td class="c">${i + 1}</td><td>${j ? e(j.nombre) : ''}</td><td class="c">${j?.camiseta ?? ''}</td><td class="c">${j ? (d.faltas ? j.faltas : `${j.amarillas ? 'A' + (j.amarillas > 1 ? '×' + j.amarillas : '') : ''}${j.rojas ? ' R' : ''}`) : ''}</td><td class="c">${j && j.puntos ? j.puntos : ''}</td><td class="c">${j && j.cambios ? '✓' : ''}</td></tr>`;
@@ -215,6 +215,9 @@ ${novedades.length ? novedades.map((ev) => `<tr><td>${ev.minuto ?? ''}'</td><td>
 <table class="ho-tabla"><tr><th>CONTROL DE BARRAS / SEGURIDAD</th></tr><tr><td class="ho-alto">${marca(0)} Sin novedad &nbsp; ${marca(1)} Advertencia &nbsp; ${marca(2)} Retiro &nbsp; ${marca(3)} Suspensión<br>Detalle: ${e(barras.detalle || '')}</td></tr></table>
 </div>
 <div class="ho-firmas">${FIRMAS.map((r) => (roles.includes(r) ? firma(r) : `<div class="ho-firma"><b>VOCAL</b><div class="ho-trazo"><span>Sin vocal en este nivel</span></div><small></small></div>`)).join('')}<div class="ho-firma"><b>SELLO INSTITUCIONAL</b><div class="ho-trazo"></div><small></small></div></div>
+${correcciones.length ? `<table class="ho-tabla ho-correcciones"><tr><th colspan="3">CORRECCIONES DEL COMITÉ DESPUÉS DE LAS FIRMAS</th></tr>
+${correcciones.map((c) => `<tr><td class="c">${e(fechaFija(local(c.fecha)))}</td><td>${e(c.quien || '')}</td><td>${e(c.accion.replace(/^Corrección con la hoja cerrada \(#\d+\):\s*/, '').replace(/^./, (x) => x.toUpperCase()))}</td></tr>`).join('')}
+<tr><td colspan="3" class="ho-nota">La hoja muestra los datos ya corregidos; las firmas corresponden al cierre original.</td></tr></table>` : ''}
 <p class="ho-pie">Entrega: el vocal remite esta hoja el mismo día al Comité Organizador o a Inspección.${p.hoja_cerrada ? ` Cerrada el ${e(fechaFija(local(p.hoja_cerrada)))}.` : ''} Firmas tomadas en el celular del vocal.</p>
 </main>
 </body>

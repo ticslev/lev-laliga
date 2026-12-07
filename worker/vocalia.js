@@ -24,7 +24,11 @@ export async function rutaVocalia(request, env, url, yo, partidoId, pagina) {
 
   if (pagina === 'hoja') {
     if (!puedeArbitrar(yo, p)) return redirigir('/panel/?error=' + encodeURIComponent('Tu rol no permite ver la hoja.'), 303);
-    return html(vistaHoja({ ...(await datosHoja(db, p, torneo)), roles: firmasDe(torneo) }));
+    // Correcciones del Comité hechas después de cerrar la hoja (quedan al pie de la hoja oficial).
+    const correcciones = p.hoja_estado && p.hoja_estado !== 'abierta' ? await todos(db,
+      `SELECT h.fecha, h.accion, COALESCE(u.nombre, h.usuario) AS quien FROM historial h LEFT JOIN usuarios u ON u.email = h.usuario
+       WHERE h.accion LIKE ? ORDER BY h.fecha`, `Corrección con la hoja cerrada (#${p.id}):%`) : [];
+    return html(vistaHoja({ ...(await datosHoja(db, p, torneo)), roles: firmasDe(torneo), correcciones }));
   }
   if (!puedeVocalia(yo, p, torneo)) {
     return redirigir('/panel/?error=' + encodeURIComponent('La hoja de vocalía la llena un vocal (o el árbitro si el nivel no lleva vocal).'), 303);
