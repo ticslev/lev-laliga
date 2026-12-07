@@ -259,9 +259,12 @@ export async function accionArbitro(request, env, ctx, yo, partidoId) {
     }
     case 'asignar': {
       // Gol, falta o tarjeta registrado primero, jugador elegido después.
-      const ev = typeof datos.clienteId === 'string'
-        ? await uno(db, 'SELECT * FROM eventos WHERE cliente_id = ? AND partido_id = ? AND anulado = 0', datos.clienteId, partidoId)
-        : null;
+      // Por el id del registro (corrección desde el registro) o por su clienteId (recién marcado).
+      const ev = datos.evento
+        ? await uno(db, 'SELECT * FROM eventos WHERE id = ? AND partido_id = ? AND anulado = 0', Number(datos.evento), partidoId)
+        : typeof datos.clienteId === 'string'
+          ? await uno(db, 'SELECT * FROM eventos WHERE cliente_id = ? AND partido_id = ? AND anulado = 0', datos.clienteId, partidoId)
+          : null;
       if (!ev) return error('Ese registro ya no existe.', 404);
       const equipoJugador = ev.detalle === 'autogol' ? (ev.equipo_id === p.local_id ? p.visita_id : p.local_id) : ev.equipo_id;
       let jugadorId = null;

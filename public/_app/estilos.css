@@ -1321,3 +1321,8 @@ body.con-cinta .cabecera-fila { padding-bottom: 6px; }
 .cal-filtros .pastilla { flex: none; }
 .dia-cal summary .dia-resumen { margin-left: auto; font-size: 12px; padding: 3px 10px; min-height: 0; }
 @media (max-width: 600px) { .dia-cal summary { flex-wrap: nowrap; } .dia-cal summary b { flex: 1; min-width: 0; } }
+/* Completar quién fue desde el registro */
+.arb-faltan { display: block; width: calc(100% - 28px); margin: 8px 14px 0; padding: 10px 14px; border-radius: 12px; border: 1.5px solid #f5b82e; background: #fff6dc; color: #6b4600; font-weight: 800; font-size: 14px; text-align: left; }
+.arb-faltan[hidden] { display: none; }
+.arb-eventos li .r-elegir { margin-left: auto; flex: none; align-self: center; font-size: 12.5px; font-weight: 800; padding: 6px 10px; border-radius: 10px; border: 1.5px solid #f5b82e; background: #fff6dc; color: #6b4600; }
+.arb-eventos li .r-elegir.r-cambiar { border-color: #d9d4e8; background: #fff; color: #5a5470; font-weight: 700; }

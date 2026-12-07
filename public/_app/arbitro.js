@@ -276,8 +276,21 @@
     return lista.slice(0, 5);
   }
 
+  function pintarFaltan() {
+    var faltan = sinJugador(vista());
+    var aviso = $('arb-faltan');
+    if (!aviso) {
+      aviso = L.crear('button', 'arb-faltan'); aviso.id = 'arb-faltan'; aviso.type = 'button';
+      aviso.addEventListener('click', verRegistro);
+      $('arb-pendiente').insertAdjacentElement('afterend', aviso);
+    }
+    aviso.hidden = !faltan.length;
+    aviso.textContent = faltan.length === 1 ? 'Falta 1 goleador · Completar' : 'Faltan ' + faltan.length + ' goleadores · Completar';
+  }
+
   function pintarPendiente() {
     var caja = $('arb-pendiente');
+    pintarFaltan();
     if (!pendiente) { caja.hidden = true; return; }
     caja.hidden = false;
     var etiquetas = { gol: disc.marcador === 'goles' ? 'Gol' : '+' + pendiente.valor, amarilla: 'Amarilla', roja: 'Roja', falta: 'Falta', tecnica: 'Técnica', descalificante: 'Descalificante' };
@@ -318,7 +331,7 @@
     var pd = pendiente;
     if (!pd) return;
     var etiquetas = { gol: disc.marcador === 'goles' ? 'Gol' : '+' + pd.valor, amarilla: 'Amarilla', roja: 'Roja', falta: 'Falta' };
-    var titulo = (etiquetas[pd.tipo] || 'Registro') + ' · ' + nombreLado(pd.lado) + ' · ¿quién fue?';
+    var titulo = pd.autogol ? 'Autogol · ¿quién de ' + nombreLado(pd.lado) + ' fue?' : (etiquetas[pd.tipo] || 'Registro') + ' · ' + nombreLado(pd.lado) + ' · ¿quién fue?';
     var nomina = nominas[pd.lado];
     var notaDe = function (j) {
       var vv = vista();
@@ -357,7 +370,7 @@
     pendiente = null;
     if (autogol) {
       // El gol sin dueño se quita y se registra de nuevo como autogol.
-      quitarEvento(p.clienteId);
+      if (p.eventoId && !p.clienteId) encolar({ accion: 'anular', evento: p.eventoId }); else quitarEvento(p.clienteId);
       var nuevo = { accion: 'evento', tipo: 'gol', equipo: p.equipo, valor: p.valor, minuto: p.minuto, detalle: 'autogol' };
       if (persona.alumno) nuevo.alumno = persona.alumno;
       else if (persona.jugador) nuevo.jugador = persona.jugador;
@@ -366,6 +379,7 @@
       return;
     }
     var a = { accion: 'asignar', objetivo: p.clienteId, nombreJugador: persona.nombre };
+    if (p.eventoId) a.evento = p.eventoId;
     if (persona.alumno) a.alumno = persona.alumno; else a.jugador = persona.jugador;
     encolar(a);
   }
@@ -574,11 +588,33 @@
       if (ev.pendiente) li.classList.add('pendiente');
       if (v.p.torneo.vocal && ev.origen && ev.origen !== 'panel') li.appendChild(L.crear('span', 'r-origen r-' + ev.origen, ev.origen === 'vocal' ? 'Vocal' : 'Árbitro'));
       if (ev.decision) li.querySelector('.r-texto').appendChild(L.crear('span', '', 'Decisión: ' + ev.decision));
+      if (corregible(ev)) {
+        var b = L.crear('button', 'r-elegir' + (ev.jugador ? ' r-cambiar' : ''), ev.jugador ? 'Cambiar' : 'Elegir jugador');
+        b.type = 'button';
+        b.addEventListener('click', function () { corregirJugador(ev); });
+        li.appendChild(b);
+      }
       ol.appendChild(li);
     });
     if (!v.eventos.length) ol.appendChild(L.crear('li', 'r-sistema', 'Sin registros.'));
     cont.appendChild(ol);
     abrirHoja();
+  }
+
+  // ---------- Completar o cambiar quién fue (goles, tarjetas, faltas ya registrados) ----------
+  var CORREGIBLES = { gol: 1, amarilla: 1, roja: 1, falta: 1, tecnica: 1, descalificante: 1 };
+  function corregible(ev) {
+    return CORREGIBLES[ev.tipo] && ev.equipoId && ev.id && !ev.pendiente && !(disc.botones && disc.botones[0] && disc.botones[0].sinJugador && ev.tipo === 'gol');
+  }
+  function sinJugador(v) {
+    return v.eventos.filter(function (ev) { return ev.tipo === 'gol' && corregible(ev) && !ev.jugador && !ev.duplicadoDe && !(pendiente && ev.clienteId && ev.clienteId === pendiente.clienteId); });
+  }
+  function corregirJugador(ev) {
+    var lado = ladoDe(ev.equipoId);
+    var autogol = ev.tipo === 'gol' && ev.detalle === 'autogol';
+    pendiente = { tipo: ev.tipo, lado: autogol ? (lado === 'local' ? 'visita' : 'local') : lado, clienteId: ev.clienteId || null, eventoId: ev.id, valor: ev.valor, equipo: ev.equipoId, minuto: ev.minuto, corrigiendo: true, autogol: autogol };
+    if (hoja.open) hoja.close();
+    abrirSeleccion();
   }
 
   function ajustarReloj() {
@@ -697,7 +733,7 @@
     var a = cola[0];
     var cuerpo = Object.assign({}, a);
     delete cuerpo.nombreJugador; delete cuerpo.nombreJugador2;
-    if (a.accion === 'asignar') { cuerpo.clienteId = a.objetivo; delete cuerpo.objetivo; }
+    if (a.accion === 'asignar') { if (a.objetivo) cuerpo.clienteId = a.objetivo; delete cuerpo.objetivo; }
     estadoConexion('Guardando…');
     fetch('/api/arbitro/' + id, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo), credentials: 'same-origin',

@@ -86,7 +86,7 @@ function tablaMarcador(p, m, d) {
 <tbody>${[['local', p.local_nombre, m.local, m.puntosLocal, p.penales_local], ['visita', p.visita_nombre, m.visita, m.puntosVisita, p.penales_visita]].map(([, nombre, por, pts, pen]) => `<tr><td class="izq"><b>${e(nombre)}</b></td>${por.map((x) => `<td>${x}</td>`).join('')}<td>${penales ? (pen ?? '—') : '—'}</td><td class="pts">${nombre === p.local_nombre ? p.goles_local : p.goles_visita}</td><td>${pts ?? '—'}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
-export function vistaCierre({ yo, p, torneo, d, marcador, novedades, firmas, nombres, barras, sinJugador, duplicados, roles = FIRMAS }) {
+export function vistaCierre({ yo, p, torneo, d, marcador, novedades, firmas, nombres, barras, sinJugador, golesSinJugador = 0, duplicados, roles = FIRMAS }) {
   const obligatorio = roles.some(([r]) => r === 'vocal') ? 'vocal' : 'arbitro';
   const cerrada = p.hoja_estado && p.hoja_estado !== 'abierta';
   const puede = !cerrada || yo.comite;
@@ -104,7 +104,8 @@ ${puede ? `<div class="firma-acciones">${f ? `<button type="button" class="boton
 ${cabeceraMesa(p, torneo, cerrada ? 'HOJA CERRADA' : 'VOCALÍA · CIERRE', 'cierre')}
 ${cerrada ? `<p class="aviso aviso-ok">Hoja ${p.hoja_estado === 'validada' ? 'validada por el Comité' : 'cerrada y enviada al Comité'}${p.hoja_cerrada ? ' el ' + e(fechaCorta(local(p.hoja_cerrada))) : ''}. <a href="/arbitro/${p.id}/hoja/">Ver la hoja oficial</a></p>` : ''}
 ${!terminado ? '<p class="aviso">El partido todavía no termina. Puedes ir firmando; la hoja se cierra cuando el partido finaliza o se suspende.</p>' : ''}
-${sinJugador ? `<p class="aviso">Hay ${sinJugador} ${sinJugador === 1 ? 'tarjeta o falta' : 'tarjetas o faltas'} sin jugador: asígnalas en el partido para que la suspensión quede a su nombre.</p>` : ''}
+${golesSinJugador && !d?.botones?.[0]?.sinJugador ? `<p class="aviso">${golesSinJugador === 1 ? 'Hay 1 gol' : `Hay ${golesSinJugador} goles`} sin goleador. <a href="/arbitro/${p.id}/">Complétalos en el partido</a> (Más → Ver registro completo → Elegir jugador).</p>` : ''}
+${sinJugador ? `<p class="aviso">Hay ${sinJugador} ${sinJugador === 1 ? 'tarjeta o falta' : 'tarjetas o faltas'} sin jugador: <a href="/arbitro/${p.id}/">asígnalas en el partido</a> para que la suspensión quede a su nombre.</p>` : ''}
 ${duplicados ? `<p class="aviso">Hay ${duplicados} ${duplicados === 1 ? 'registro' : 'registros'} que árbitro y vocal marcaron a la vez: revisa en el partido si son el mismo.</p>` : ''}
 <section class="caja">
 <h3 class="subtitulo-caja">Resultado</h3>

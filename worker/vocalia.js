@@ -261,6 +261,7 @@ export async function datosHoja(db, p, torneo) {
     barras: { nivel: barras.reduce((m, ev) => Math.max(m, ev.valor), 0), detalle: barras.map((ev) => ev.detalle).filter(Boolean).join(' · ') },
     firmas: new Map(firmas.map((f) => [f.rol, f])),
     sinJugador: eventos.filter((ev) => ['amarilla', 'roja', 'descalificante', 'tecnica'].includes(ev.tipo) && !ev.jugadorId).length,
+    golesSinJugador: eventos.filter((ev) => ev.tipo === 'gol' && !ev.jugadorId && !ev.duplicadoDe).length,
     duplicados: eventos.filter((ev) => ev.duplicadoDe).length,
   };
 }
