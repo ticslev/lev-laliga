@@ -134,7 +134,7 @@ ${dia ? `<section class="contenedor seccion" id="dia">
     const rel = fechaCorta(d.fecha, { hora: false });
     const arriba = ['Hoy', 'Mañana', 'Ayer'].includes(rel) ? rel.toUpperCase() : SEM_CORTO[f.getUTCDay()];
     return `<a role="listitem" class="tira-dia${pend ? ' tira-pend' : ''}" href="/?dia=${d.numero}#dia"${actual} aria-label="${e(fechaCompleta(d.fecha))}${pend ? ', por confirmar' : ''}"><span>${arriba}</span><b>${f.getUTCDate()}</b><small>${pend ? '<i class="punto-pend" aria-hidden="true"></i>' : ''}${MES_CORTO[f.getUTCMonth()]} ${f.getUTCFullYear()}</small></a>`;
-  }).join('')}<a class="tira-dia tira-mas" href="/calendario/#dia-${dia.numero}"><span>VER</span><b>+</b><small>todos</small></a></div>
+  }).join('')}<a class="tira-dia tira-mas" href="/calendario/?dia=${dia.numero}#dia-${dia.numero}"><span>VER</span><b>+</b><small>todos</small></a></div>
 <div class="seccion-cabeza"><h2 class="titulo-seccion">${dia.fecha ? `${dia.hoy ? 'HOY · ' : ''}${e(fechaCompleta(dia.fecha).toLocaleUpperCase('es'))}` : 'DÍA DE JUEGO ' + dia.numero} · ${dia.partidos.length} ${dia.partidos.length === 1 ? 'PARTIDO' : 'PARTIDOS'}</h2><span class="nota-dia">${dia.numeros.length > 1 ? 'Días de juego ' + dia.numeros.join(' y ') : 'Día de juego ' + dia.numero}${!dia.fecha ? ' · sin fecha' : dia.pendientes > 0 && !dia.confirmada ? ' <span class="chip-confirmar">Fecha por confirmar</span>' : ''}</span></div>
 <div class="panel-lista">${dia.partidos.map((p) => filaPartido(p, { mostrarTorneo: true })).join('')}</div>
 </section>` : `<section class="contenedor seccion">
@@ -326,45 +326,95 @@ ${seccionAlumnos || (jugadoresLocal.length || jugadoresVisita.length ? `<section
 
 // ---------- Calendario por día de juego ----------
 
-const MESES_CAL = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 function lunesDe(fecha) { const d = new Date(fecha.slice(0, 10) + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); }
-function textoSemanaCal(lunes) {
-  const a = new Date(lunes + 'T12:00:00Z'); const b = new Date(lunes + 'T12:00:00Z'); b.setUTCDate(b.getUTCDate() + 4);
-  return a.getUTCMonth() === b.getUTCMonth() ? `Semana del ${a.getUTCDate()} al ${b.getUTCDate()} de ${MESES_CAL[b.getUTCMonth()]}`
-    : `Semana del ${a.getUTCDate()} de ${MESES_CAL[a.getUTCMonth()]} al ${b.getUTCDate()} de ${MESES_CAL[b.getUTCMonth()]}`;
+
+const TABS_CAL = [['semana', 'Esta semana'], ['proximas', 'Próximas'], ['jugados', 'Jugados'], ['programar', 'Por programar'], ['pospuestos', 'Pospuestos']];
+function sumarDiasISO(f, n) { const d = new Date(f + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function tituloDiaCal(fecha) {
+  const f = new Date(fecha.slice(0, 10) + 'T12:00:00Z');
+  return `${SEM_LARGO[f.getUTCDay()]} ${f.getUTCDate()} de ${MES_LARGO[f.getUTCMonth()]}`.toLocaleUpperCase('es');
+}
+function textoSemanaLarga(lunes) {
+  const a = new Date(lunes + 'T12:00:00Z'); const b = new Date(sumarDiasISO(lunes, 4) + 'T12:00:00Z');
+  const anio = b.getUTCFullYear();
+  return a.getUTCMonth() === b.getUTCMonth() ? `Del ${a.getUTCDate()} al ${b.getUTCDate()} de ${MES_LARGO[b.getUTCMonth()]} de ${anio}`
+    : `Del ${a.getUTCDate()} de ${MES_LARGO[a.getUTCMonth()]} al ${b.getUTCDate()} de ${MES_LARGO[b.getUTCMonth()]} de ${anio}`;
 }
 
-export function vistaCalendario({ dias, pospuestos = [], enVivo, competenciasLista, filtro }) {
+// Calendario por pestañas: la semana (con anterior / siguiente), las próximas, los jugados,
+// lo que falta programar y los pospuestos. Cada día lleva su fecha completa.
+export function vistaCalendario({ dias, pospuestos = [], enVivo, competenciasLista, filtro, vista = 'semana', semanaPedida = null, diaPedido = null }) {
   const hoy = hoyEcuador();
-  const actual = dias.find((d) => d.partidos.some((p) => p.estado !== 'finalizado' && p.estado !== 'suspendido')) || dias[dias.length - 1];
-  const filtros = competenciasLista.length > 1 ? `<nav class="selector" aria-label="Competencia"><div class="pastillas">
-<a class="pastilla" href="/calendario/"${!filtro ? ' aria-current="true"' : ''}>Todas</a>
-${competenciasLista.map((c) => `<a class="pastilla" href="/calendario/?c=${encodeURIComponent(c.competencia)}"${c.competencia === filtro ? ' aria-current="true"' : ''}>${iconoDeporte(c.disciplina, c.rama, 's')}${e(c.competencia)}</a>`).join('')}</div></nav>` : '';
-  const cuerpo = `<div class="contenedor seccion">
-<div class="cabeza-pagina"><div><p class="sobretitulo">Todos los partidos por día de juego</p><h1 class="titulo-pagina">CALENDARIO</h1></div>${actual ? `<a class="boton boton-oro" href="#dia-${actual.numero}">Ir al día ${actual.numero}</a>` : ''}</div>
-${filtros}
-<p class="nota">Las fechas se programan por semana. Mientras el Comité Organizador no las confirma, salen con la etiqueta <span class="chip-confirmar">Por confirmar</span>. Si un día no se juega (lluvia o feriado), sus partidos pasan al siguiente día de clases.</p>
-${pospuestos.length ? `<section class="caja-pospuestos"><h2 class="semana-cal">Pospuestos<span class="chip-pospuesto">Nueva fecha por definir</span></h2><div class="panel-lista">${pospuestos.map((p) => filaPartido(p, { mostrarTorneo: true })).join('')}</div></section>` : ''}
-${dias.length ? dias.map((d, i) => {
-    const terminado = d.partidos.every((p) => p.estado === 'finalizado');
-    // Encabezado de semana (lunes a viernes) cuando cambia; los días sin fecha van en "Por programar".
-    const semanaDe = (x) => (x.fecha ? lunesDe(x.fecha) : 'sin');
-    let cab = '';
-    if (i === 0 || semanaDe(dias[i - 1]) !== semanaDe(d)) {
-      const deLaSemana = dias.filter((x) => semanaDe(x) === semanaDe(d));
-      const pendiente = deLaSemana.some((x) => !x.confirmada && x.partidos.some((p) => p.estado === 'programado'));
-      cab = d.fecha
-        ? `<h2 class="semana-cal">${e(textoSemanaCal(lunesDe(d.fecha)))}${pendiente ? '<span class="chip-confirmar">Por confirmar</span>' : '<span class="chip-confirmada">Confirmada</span>'}</h2>`
-        : '<h2 class="semana-cal" id="por-programar">Por programar<span class="chip-confirmar">Fecha por confirmar</span></h2>';
-    }
-    const pendDia = !d.confirmada && d.partidos.some((p) => p.estado === 'programado');
-    const ia = actual ? dias.indexOf(actual) : -1;
-    const abierto = ia >= 0 && i >= ia && i < ia + 3;
-    return `${cab}<details class="dia-cal${d.fecha === hoy ? ' dia-hoy' : ''}" id="dia-${d.numero}"${abierto ? ' open' : ''}>
-<summary><b>${d.numeros && d.numeros.length > 1 ? 'Días ' + d.numeros.join(' y ') : 'Día ' + d.numero}</b><span>${d.fecha ? e(fechaCorta(d.fecha, { hora: false })) : 'Sin fecha'}${pendDia && d.fecha ? ' <span class="chip-confirmar">Por confirmar</span>' : ''}</span><span class="dia-resumen">${d.partidos.length} partidos${terminado ? ' · jugado' : ''}</span></summary>
-<div class="panel-lista">${d.partidos.map((p) => filaPartido(p, { mostrarTorneo: true })).join('')}</div>
+  const conFecha = dias.filter((d) => d.fecha);
+  const sinFecha = dias.filter((d) => !d.fecha);
+  const semanas = [...new Set(conFecha.map((d) => lunesDe(d.fecha)))];
+  const porDia = diaPedido ? conFecha.find((d) => d.numeros.includes(diaPedido)) : null;
+  const semana = (semanaPedida && semanas.includes(semanaPedida) && semanaPedida) || (porDia && lunesDe(porDia.fecha))
+    || semanas.find((l) => conFecha.some((d) => d.fecha >= hoy && lunesDe(d.fecha) === l)) // la semana con el próximo día de juego (el fin de semana ya muestra la siguiente)
+    || semanas[semanas.length - 1] || null;
+  const qs = (extra) => { const u = new URLSearchParams(); if (filtro) u.set('c', filtro); for (const [k, v] of Object.entries(extra)) if (v) u.set(k, v); const t = u.toString(); return '/calendario/' + (t ? '?' + t : ''); };
+  const pendientes = (x) => x.partidos.some((p) => p.estado === 'programado');
+  const cuenta = { programar: sinFecha.reduce((n, d) => n + d.partidos.length, 0), pospuestos: pospuestos.length };
+  const destinoHoy = conFecha.find((d) => d.fecha >= hoy) || conFecha[conFecha.length - 1];
+
+  const bloqueDia = (d, abierto, soloJugados = false) => {
+    const lista = soloJugados ? d.partidos.filter((p) => p.estado === 'finalizado') : d.partidos;
+    const terminado = d.partidos.every((p) => p.estado === 'finalizado' || p.estado === 'suspendido');
+    const pendDia = d.fecha && !d.confirmada && pendientes(d);
+    const esHoy = d.fecha === hoy;
+    return `<details class="dia-cal${esHoy ? ' dia-hoy' : ''}" id="dia-${d.numero}"${abierto ? ' open' : ''}>
+<summary><b>${d.fecha ? e(tituloDiaCal(d.fecha)) : 'DÍA DE JUEGO ' + d.numero}</b>${esHoy ? '<span class="chip-hoy">HOY</span>' : ''}${pendDia ? '<span class="chip-confirmar">Por confirmar</span>' : ''}<span class="dia-resumen">${lista.length} ${lista.length === 1 ? 'partido' : 'partidos'}${terminado && !soloJugados ? ' · terminado' : ''}</span></summary>
+<div class="panel-lista">${lista.map((p) => filaPartido(p, { mostrarTorneo: true })).join('')}</div>
 </details>`;
-  }).join('') : vacio('Todavía no hay partidos programados.')}
+  };
+  const cabSemana = (lunes, conFlechas) => {
+    const deLaSemana = conFecha.filter((d) => lunesDe(d.fecha) === lunes);
+    const pend = deLaSemana.some((x) => !x.confirmada && pendientes(x));
+    const chip = pend ? '<span class="chip-confirmar">Por confirmar</span>' : '<span class="chip-confirmada">Confirmada</span>';
+    if (!conFlechas) return `<h2 class="semana-cal">${e(textoSemanaLarga(lunes))}${chip}</h2>`;
+    const i = semanas.indexOf(lunes);
+    const ant = semanas[i - 1]; const sig = semanas[i + 1];
+    return `<div class="cal-nav">
+${ant ? `<a class="cal-flecha" href="${qs({ s: ant })}" aria-label="Semana anterior">‹<span> Anterior</span></a>` : '<span class="cal-flecha vacia"></span>'}
+<div class="cal-sem"><small>SEMANA ${chip}</small><b>${e(textoSemanaLarga(lunes))}</b></div>
+${sig ? `<a class="cal-flecha" href="${qs({ s: sig })}" aria-label="Semana siguiente"><span>Siguiente </span>›</a>` : '<span class="cal-flecha vacia"></span>'}
+</div>`;
+  };
+
+  let contenido = '';
+  if (vista === 'semana') {
+    contenido = semana ? cabSemana(semana, true) + conFecha.filter((d) => lunesDe(d.fecha) === semana)
+      .map((d) => bloqueDia(d, (porDia ? d === porDia : d.fecha >= hoy) || (d.fecha >= hoy && pendientes(d)))).join('')
+      : vacio('Todavía no hay fechas programadas.');
+  } else if (vista === 'proximas') {
+    const actualSem = semanas.find((l) => conFecha.some((d) => d.fecha >= hoy && lunesDe(d.fecha) === l));
+    const futuras = actualSem ? semanas.filter((x) => x > actualSem) : [];
+    contenido = futuras.length ? futuras.map((l) => cabSemana(l, false) + conFecha.filter((d) => lunesDe(d.fecha) === l).map((d) => bloqueDia(d, false)).join('')).join('')
+      : vacio('No hay más semanas programadas por ahora.');
+  } else if (vista === 'jugados') {
+    const jugados = conFecha.filter((d) => d.partidos.some((p) => p.estado === 'finalizado')).reverse();
+    contenido = jugados.length ? jugados.map((d, i) => bloqueDia(d, i < 2, true)).join('') : vacio('Todavía no hay partidos jugados.');
+  } else if (vista === 'programar') {
+    contenido = `<p class="nota">Partidos que todavía no tienen fecha. El Comité les asigna una al programar cada semana.</p>`
+      + (sinFecha.length ? sinFecha.map((d, i) => bloqueDia(d, i === 0)).join('') : vacio('Todos los partidos tienen fecha.'));
+  } else {
+    contenido = `<p class="nota">Partidos que no se jugaron en su fecha. Cuando el Comité les ponga una nueva, vuelven a su semana.</p>`
+      + (pospuestos.length ? `<div class="panel-lista">${pospuestos.map((p) => filaPartido(p, { mostrarTorneo: true })).join('')}</div>` : vacio('No hay partidos pospuestos.'));
+  }
+
+  const tabs = `<nav class="tabs-cal" aria-label="Vista del calendario">${TABS_CAL.map(([k, t]) => {
+    const n = cuenta[k];
+    if ((k === 'pospuestos' || k === 'programar') && !n && vista !== k) return '';
+    return `<a class="tab-cal${k === 'pospuestos' ? ' tab-pos' : ''}" href="${qs({ v: k === 'semana' ? '' : k })}"${vista === k ? ' aria-current="page"' : ''}>${t}${n ? ` <b>${n}</b>` : ''}</a>`;
+  }).join('')}</nav>`;
+  const filtros = competenciasLista.length > 1 ? `<nav class="selector cal-filtros" aria-label="Competencia"><div class="pastillas">
+<a class="pastilla" href="/calendario/${vista !== 'semana' ? '?v=' + vista : ''}"${!filtro ? ' aria-current="true"' : ''}>Todas</a>
+${competenciasLista.map((c) => `<a class="pastilla" href="/calendario/?c=${encodeURIComponent(c.competencia)}${vista !== 'semana' ? '&v=' + vista : ''}"${c.competencia === filtro ? ' aria-current="true"' : ''}>${iconoDeporte(c.disciplina, c.rama, 's')}${e(c.competencia)}</a>`).join('')}</div></nav>` : '';
+  const cuerpo = `<div class="contenedor seccion">
+<div class="cabeza-pagina"><div><p class="sobretitulo">Todos los partidos por fecha</p><h1 class="titulo-pagina">CALENDARIO</h1></div>${destinoHoy ? `<a class="boton boton-oro" href="${qs({ dia: String(destinoHoy.numero) })}#dia-${destinoHoy.numero}">Ir a hoy</a>` : ''}</div>
+${tabs}
+${filtros}
+${contenido}
 </div>`;
   return pagina({ titulo: 'Calendario', actual: 'calendario', cuerpo, enVivo });
 }

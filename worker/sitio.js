@@ -191,7 +191,10 @@ export async function rutaPublica(request, env, url) {
       dias[dias.length - 1].partidos.push(p);
     }
     dias.forEach((d) => d.partidos.sort((a, b) => String(a.hora || '').localeCompare(String(b.hora || '')) || String(a.lugar || '').localeCompare(String(b.lugar || ''))));
-    return html(vistaCalendario({ dias, pospuestos, enVivo: enJuego.length > 0, competenciasLista: comps, filtro }));
+    const vista = ['proximas', 'jugados', 'programar', 'pospuestos'].includes(url.searchParams.get('v')) ? url.searchParams.get('v') : 'semana';
+    const semanaPedida = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('s') || '') ? url.searchParams.get('s') : null;
+    const diaPedido = Number(url.searchParams.get('dia')) || null;
+    return html(vistaCalendario({ dias, pospuestos, enVivo: enJuego.length > 0, competenciasLista: comps, filtro, vista, semanaPedida, diaPedido }));
   }
 
   if (ruta === '/tv/') {
