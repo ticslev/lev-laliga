@@ -158,7 +158,7 @@ export default {
     try {
       return conSeguridad(await manejar(request, env, ctx));
     } catch (e) {
-      console.error(e);
+      console.error(`${request.method} ${new URL(request.url).pathname}: ${e?.message || e}`, e?.stack || '');
       const enApi = new URL(request.url).pathname.startsWith('/api/');
       return conSeguridad(
         enApi

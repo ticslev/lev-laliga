@@ -330,15 +330,28 @@ export const SQL_COLORES_PARALELO = `UPDATE equipos SET color = CASE (
 
 let listo = null;
 
+// Versión del esquema: cambia sola si cambian las tablas, las columnas o la migración.
+function huellaTexto(t) { let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+const VERSION_ESQUEMA = huellaTexto(ESQUEMA.join('\n') + JSON.stringify(COLUMNAS) + migrar.toString());
+
+// Cada copia nueva del Worker revisa el esquema UNA vez con una sola lectura. Solo si la versión
+// guardada no coincide corre las tablas y la migración (antes lo hacía cada copia: con mucho tráfico,
+// muchas a la vez, y D1 a veces respondía con error y la página fallaba).
+// Si la revisión falla por algo pasajero, la página sigue igual (el esquema ya está) y se reintenta luego.
 export function asegurarEsquema(db) {
   if (!listo) {
-    listo = db
-      .batch(ESQUEMA.map((sql) => db.prepare(sql)))
-      .then(() => migrar(db))
-      .catch((e) => {
-        listo = null;
-        throw e;
-      });
+    listo = (async () => {
+      let guardada = null;
+      try { guardada = (await db.prepare("SELECT valor FROM ajustes WHERE clave = 'esquema_version'").first())?.valor ?? null; } catch { /* base nueva: aún no hay tabla */ }
+      if (guardada === VERSION_ESQUEMA) return;
+      await db.batch(ESQUEMA.map((sql) => db.prepare(sql)));
+      await migrar(db);
+      await db.prepare("INSERT INTO ajustes (clave, valor) VALUES ('esquema_version', ?) ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor")
+        .bind(VERSION_ESQUEMA).run();
+    })().catch((e) => {
+      listo = null; // se reintenta en la próxima visita
+      console.error('Revisión del esquema:', e?.message || String(e));
+    });
   }
   return listo;
 }
