@@ -34,7 +34,7 @@ ${lado.alumnos.map((a) => `<label class="mesa-jugador${a.suspendido ? ' bloquead
 <input type="checkbox" name="${lado.clave}_${a.id}" value="1"${a.elegido && !a.suspendido ? ' checked' : ''}${a.suspendido ? ' disabled' : ''}>
 <span class="mesa-nombre">${e(a.nombre)}${a.suspendido ? `<small>No puede jugar: ${e(a.suspendido)}</small>` : ''}</span>
 <input type="number" class="mesa-camiseta" name="${lado.clave}_c_${a.id}" value="${a.camiseta ?? ''}" min="0" max="99" inputmode="numeric" placeholder="#" aria-label="Camiseta de ${e(a.nombre)}"${a.suspendido ? ' disabled' : ''}>
-</label>`).join('') || '<p class="vacio-panel">Este equipo no está unido a un curso: carga la lista de alumnos.</p>'}
+</label>`).join('') || (lado.sinCurso ? '<p class="vacio-panel">Este equipo no tiene jugadores cargados: agrégalos en Panel → Equipos.</p>' : '<p class="vacio-panel">Este equipo no está unido a un curso: carga la lista de alumnos.</p>')}
 </div>
 <fieldset class="mesa-tutor"><legend>Tutor del equipo (Art. 7)</legend>
 <div class="mesa-opciones">${[['presente', 'Presente'], ['delegado', 'Docente delegado'], ['no', 'No está']].map(([v, t]) => `<label><input type="radio" name="tutor_${lado.clave}" value="${v}"${lado.tutor === v ? ' checked' : ''}> ${t}</label>`).join('')}</div>

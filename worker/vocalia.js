@@ -59,8 +59,22 @@ export async function rutaVocalia(request, env, url, yo, partidoId, pagina) {
 async function datosVerificar(db, p, torneo) {
   const vigentes = await sancionesVigentes(db, { equipoIds: [p.local_id, p.visita_id], excepto: p.id });
   const lado = async (equipoId, clave) => {
+    const equipo0 = await uno(db, 'SELECT id, nombre, tutor, color, curso_id FROM equipos WHERE id = ?', equipoId);
+    if (!equipo0.curso_id) {
+      // Equipo sin curso (profes, exhibición): la nómina sale de los jugadores cargados en el panel.
+      const [jugs, nom] = await Promise.all([
+        jugadoresSinCurso(db, equipoId),
+        todos(db, 'SELECT jugador_id, camiseta FROM nominas WHERE partido_id = ? AND equipo_id = ?', p.id, equipoId),
+      ]);
+      const enNom = new Map(nom.map((n) => [n.jugador_id, n]));
+      return {
+        clave, equipo: equipo0, sinCurso: true,
+        tutor: p[`tutor_${clave}`] || '', tutorNombre: p[`tutor_${clave}_nombre`] || equipo0.tutor || '',
+        alumnos: jugs.map((j) => ({ id: 'j' + j.id, nombre: j.nombre, elegido: enNom.has(j.id) || (!nom.length && j.convocado !== 0), camiseta: enNom.get(j.id)?.camiseta ?? j.dorsal ?? null, suspendido: null })),
+      };
+    }
     const [equipo, alumnos, jugadores, nomina] = await Promise.all([
-      uno(db, 'SELECT id, nombre, tutor, color FROM equipos WHERE id = ?', equipoId),
+      equipo0,
       alumnosDelEquipo(db, equipoId),
       todos(db, 'SELECT id, alumno_id, dorsal, convocado FROM jugadores WHERE equipo_id = ? AND alumno_id IS NOT NULL', equipoId),
       todos(db, 'SELECT n.jugador_id, n.camiseta, j.alumno_id FROM nominas n JOIN jugadores j ON j.id = n.jugador_id WHERE n.partido_id = ? AND n.equipo_id = ?', p.id, equipoId),
@@ -103,6 +117,24 @@ async function guardarVerificacion(db, request, yo, p, torneo) {
   const cuentas = {};
   for (const [clave, equipoId] of [['local', p.local_id], ['visita', p.visita_id]]) {
     const nombre = clave === 'local' ? p.local_nombre : p.visita_nombre;
+    const eq = await uno(db, 'SELECT curso_id FROM equipos WHERE id = ?', equipoId);
+    if (!eq?.curso_id) {
+      // Equipo sin curso: se eligen sus jugadores cargados; el tutor no es obligatorio (exhibición).
+      const jugs = await jugadoresSinCurso(db, equipoId);
+      const elegidos = jugs.filter((j) => f.get(`${clave}_j${j.id}`));
+      if (elegidos.length > MAX_NOMINA) return volver(`${nombre}: máximo ${MAX_NOMINA} en la nómina.`, true);
+      for (const j of elegidos) {
+        const camiseta = entero(f.get(`${clave}_c_j${j.id}`), 0, 99);
+        sentencias.push(db.prepare('INSERT INTO nominas (partido_id, equipo_id, jugador_id, camiseta) VALUES (?, ?, ?, ?)').bind(p.id, equipoId, j.id, camiseta));
+        if (camiseta !== null) sentencias.push(db.prepare('UPDATE jugadores SET dorsal = ? WHERE id = ?').bind(camiseta, j.id));
+      }
+      cuentas[clave] = elegidos.length;
+      const tutor = ESTADOS_TUTOR.has(f.get(`tutor_${clave}`)) ? f.get(`tutor_${clave}`) : null;
+      sentencias.push(db.prepare(`UPDATE partidos SET tutor_${clave} = ?, tutor_${clave}_nombre = ? WHERE id = ?`).bind(tutor, textoCorto(f.get(`tutor_${clave}_nombre`), 80), p.id));
+      if (!jugs.length) faltas.push(`${nombre} no tiene jugadores cargados (Panel → Equipos)`);
+      else if (elegidos.length < reglas.minimo) faltas.push(`${nombre} tiene ${elegidos.length} de ${reglas.minimo} jugadores mínimos`);
+      continue;
+    }
     const alumnos = await alumnosDelEquipo(db, equipoId);
     const elegidos = alumnos.filter((a) => f.get(`${clave}_${a.id}`));
     if (elegidos.length > MAX_NOMINA) return volver(`${nombre}: máximo ${MAX_NOMINA} en la nómina.`, true);
@@ -126,6 +158,10 @@ async function guardarVerificacion(db, request, yo, p, torneo) {
   await anotar(db, yo.email, `Verificó la nómina del partido #${p.id} (${cuentas.local} y ${cuentas.visita} jugadores)`);
   if (!verificado) return volver(`Guardado, pero todavía no se puede iniciar: ${faltas.join('; ')}. Si pasaron los 5 minutos de espera, usa “No se presentó”.`, true);
   return redirigir(`/arbitro/${p.id}/?ok=` + encodeURIComponent('Nóminas verificadas. Ya se puede iniciar el partido.'), 303);
+}
+
+function jugadoresSinCurso(db, equipoId) {
+  return todos(db, 'SELECT id, nombre, dorsal, convocado FROM jugadores WHERE equipo_id = ? AND activo = 1 ORDER BY nombre', equipoId);
 }
 
 // ---------- Cierre y firmas ----------
